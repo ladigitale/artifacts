@@ -26,6 +26,11 @@
   resolved "https://registry.yarnpkg.com/@dimforge/rapier3d-compat/-/rapier3d-compat-0.21.0.tgz#5b2636e7fcf7360db7ad6d2caf44adc8a75cbfdc"
   integrity sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==
 
+"@dimforge/rapier3d-simd-compat@0.21.0":
+  version "0.21.0"
+  resolved "https://registry.yarnpkg.com/@dimforge/rapier3d-simd-compat/-/rapier3d-simd-compat-0.21.0.tgz#a3cabf23f3340d736da5c314bd8c839a7526f3c0"
+  integrity sha512-o30irwGVP/Q8CYxZBBtftMqhq/kUY2nGv4ml5xNkblpDD5IViybzxo3XtuNnq1C5RJgeGagLgBFRJBMrt2ydLw==
+
 "@emnapi/core@2.0.0-beta.2":
   version "2.0.0-beta.2"
   resolved "https://registry.yarnpkg.com/@emnapi/core/-/core-2.0.0-beta.2.tgz#ff0e7979b1c52afc59df7ebc792adc821f8f74d7"
@@ -501,11 +506,12 @@
     jsonata "^2.2.2"
     url-pattern "^1.0.3"
 
-"@supersoniks/creative-stack@github:ladigitale/creative-stack#fb8a284a2f2177bffa2c4cccc98c9e32cfd2c7a4":
+"@supersoniks/creative-stack@github:ladigitale/creative-stack#1343ae3713241c0a5d2c11e6973ab99863e5f088":
   version "0.1.0"
-  resolved "https://codeload.github.com/ladigitale/creative-stack/tar.gz/fb8a284a2f2177bffa2c4cccc98c9e32cfd2c7a4"
+  resolved "https://codeload.github.com/ladigitale/creative-stack/tar.gz/1343ae3713241c0a5d2c11e6973ab99863e5f088"
   dependencies:
     "@dimforge/rapier3d-compat" "0.21.0"
+    "@dimforge/rapier3d-simd-compat" "0.21.0"
     jsonata "^2.2.2"
     markdown-it "15.0.3"
     markdown-it-footnote "4.0.0"
