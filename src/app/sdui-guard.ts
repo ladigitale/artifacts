@@ -1,7 +1,7 @@
 const FORBIDDEN_NODE = new Set(["markup", "innerHTML", "prefix", "suffix", "js", "css"]);
 
 const MAX_ATTR: Record<string, number> = {
-  reducer: 32 * 1024,
+  reducer: 64 * 1024,
   initial: 32 * 1024,
   keymap: 8 * 1024,
   palette: 4 * 1024,
