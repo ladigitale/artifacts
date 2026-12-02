@@ -6,7 +6,8 @@ import {customElement} from "lit/decorators.js";
  * sautent l'une après l'autre, s'écrasent à l'atterrissage et tournent en l'air ; leur
  * ombre se resserre pendant le saut. N'apparaît qu'après 300 ms (un chargement rapide ne
  * clignote pas). Lecteurs d'écran : `role="status"` + libellé. Mouvement réduit : les
- * formes pulsent sur place.
+ * formes pulsent sur place. Les formes sont des éléments HTML : leurs animations (transform, opacité)
+ * passent par le compositeur et restent fluides pendant que le fil principal est occupé.
  */
 @customElement("artifact-loader")
 export class ArtifactLoader extends LitElement {
@@ -26,36 +27,69 @@ export class ArtifactLoader extends LitElement {
     .stage {
       opacity: 0;
       animation: appear 0.3s ease 0.3s forwards;
-    }
-    svg {
-      display: block;
+      /* Formes en HTML (et non en éléments SVG) : leurs animations de transform et d'opacité tournent sur le
+         compositeur, elles restent fluides quand le fil principal charge et compile l'artefact. */
+      position: relative;
       width: var(--artifact-loader-size, 7.5rem);
-      height: auto;
-      overflow: visible;
+      aspect-ratio: 120 / 64;
+    }
+    .hop,
+    .shadow {
+      position: absolute;
+      will-change: transform;
     }
     .hop {
-      transform-box: fill-box;
+      top: 42.1875%;
+      width: 21.6667%;
+      height: 40.625%;
       transform-origin: 50% 100%;
       animation: hop 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
     }
+    .s3 {
+      top: 39.0625%;
+      width: 23.3333%;
+      height: 43.75%;
+    }
+    .s1 { left: 5.8333%; }
+    .s2 { left: 39.1667%; }
+    .s3 { left: 71.6667%; }
     .spin {
+      width: 100%;
+      height: 100%;
+      transform-origin: 50% 60%;
+      will-change: transform;
+      animation: spin 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    .spin svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .spin svg > * {
       stroke: var(--ink);
       stroke-width: 2.5;
       stroke-linejoin: round;
-      transform-box: fill-box;
-      transform-origin: 50% 60%;
-      animation: spin 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+      vector-effect: non-scaling-stroke;
     }
     .shadow {
-      fill: var(--ink);
+      top: 85.9375%;
+      width: 21.6667%;
+      height: 9.375%;
+      border-radius: 50%;
+      background: var(--ink);
       opacity: 0.15;
-      transform-box: fill-box;
       transform-origin: 50% 50%;
       animation: shadow 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
     }
-    .s1 .spin { fill: var(--c1); }
-    .s2 .spin { fill: var(--c2); --spin: 90deg; }
-    .s3 .spin { fill: var(--c3); --spin: -360deg; }
+    .d1 { left: 5.8333%; }
+    .d2 { left: 39.1667%; }
+    .d3 { left: 72.5%; }
+    .s1 svg > * { fill: var(--c1); }
+    .s2 svg > * { fill: var(--c2); }
+    .s3 svg > * { fill: var(--c3); }
+    .s2 .spin { --spin: 90deg; }
+    .s3 .spin { --spin: -360deg; }
     .s2, .s2 .spin, .d2 { animation-delay: 0.18s; }
     .s3, .s3 .spin, .d3 { animation-delay: 0.36s; }
 
@@ -95,14 +129,18 @@ export class ArtifactLoader extends LitElement {
 
   render() {
     return html`<div class="stage" role="status" aria-label="Chargement">
-      <svg viewBox="0 0 120 64" aria-hidden="true" focusable="false">
-        <ellipse class="shadow" cx="20" cy="58" rx="13" ry="3" />
-        <ellipse class="shadow d2" cx="60" cy="58" rx="13" ry="3" />
-        <ellipse class="shadow d3" cx="100" cy="58" rx="13" ry="3" />
-        <g class="hop s1"><circle class="spin" cx="20" cy="40" r="13" /></g>
-        <g class="hop s2"><rect class="spin" x="47" y="27" width="26" height="26" rx="5" /></g>
-        <g class="hop s3"><path class="spin" d="M100 25 L114 53 L86 53 Z" /></g>
-      </svg>
+      <div class="shadow d1" aria-hidden="true"></div>
+      <div class="shadow d2" aria-hidden="true"></div>
+      <div class="shadow d3" aria-hidden="true"></div>
+      <div class="hop s1" aria-hidden="true">
+        <div class="spin"><svg viewBox="0 0 26 26" focusable="false"><circle cx="13" cy="13" r="13" /></svg></div>
+      </div>
+      <div class="hop s2" aria-hidden="true">
+        <div class="spin"><svg viewBox="0 0 26 26" focusable="false"><rect x="0" y="0" width="26" height="26" rx="5" /></svg></div>
+      </div>
+      <div class="hop s3" aria-hidden="true">
+        <div class="spin"><svg viewBox="0 0 28 28" focusable="false"><path d="M14 0 L28 28 L0 28 Z" /></svg></div>
+      </div>
     </div>`;
   }
 }
