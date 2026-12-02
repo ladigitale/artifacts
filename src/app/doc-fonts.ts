@@ -3,6 +3,8 @@
  * chargées dans <head> pour être utilisables dans tout le shadow DOM.
  * Même règle que le validateur API (ArtifactDocumentValidator::FONT_SPEC).
  */
+import themeFontsCss from "../css/fonts.css?raw";
+
 const LINK_ID = "artifact-doc-fonts";
 const MAX_FONTS = 4;
 const FONT_SPEC =
@@ -53,4 +55,41 @@ export function applyDocFontFiles(files: unknown): void {
       // Police inaccessible (privée, CSP, réseau) : le texte garde la police de repli.
     });
   }
+}
+
+/**
+ * Familles des thèmes Tadaaa (`fonts.css`) citées par un document : longtemps préchargées pour toutes les
+ * pages, elles ne le sont plus que si le document les nomme (un style `font-family:'Bangers'` par exemple).
+ * DM Sans et Bricolage Grotesque, polices de l'interface, restent chargées par `base-fonts.css`.
+ */
+const THEME_LINK_ID = "artifact-theme-fonts";
+const BASE_FAMILIES = new Set(["DM Sans", "Bricolage Grotesque"]);
+const THEME_SPECS: [name: string, spec: string][] = [
+  ...(themeFontsCss.match(/family=[^&"]+/g) ?? []).map((m) => {
+    const spec = m.slice("family=".length);
+    return [spec.split(":")[0].replace(/\+/g, " "), spec] as [string, string];
+  }),
+].filter(([name]) => !BASE_FAMILIES.has(name));
+
+/** Familles de thème nommées dans le document (recherche textuelle, sensible à la casse). */
+export function themeFamiliesIn(doc: unknown): string[] {
+  if (!doc || typeof doc !== "object") return [];
+  let text = "";
+  try {
+    text = JSON.stringify(doc);
+  } catch {
+    return [];
+  }
+  return THEME_SPECS.filter(([name]) => text.includes(name)).map(([, spec]) => spec);
+}
+
+export function applyThemeFamilies(doc: unknown): void {
+  document.getElementById(THEME_LINK_ID)?.remove();
+  const specs = themeFamiliesIn(doc);
+  if (!specs.length) return;
+  const link = document.createElement("link");
+  link.id = THEME_LINK_ID;
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?${specs.map((s) => `family=${s}`).join("&")}&display=swap`;
+  document.head.appendChild(link);
 }

@@ -1,0 +1,4 @@
+/* Polices de l'interface du viewer (thèmes Affiche, Nuit, Papier : DM Sans + Bricolage Grotesque).
+   Les autres familles des thèmes Tadaaa (fonts.css) ne sont chargées que si un document les cite
+   (applyThemeFamilies, doc-fonts.ts) ; l'intégration (embed) garde fonts.css. */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&display=swap");

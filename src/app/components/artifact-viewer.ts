@@ -29,7 +29,7 @@ import {OnlineSave, onlineDecl} from "../online-save";
 import {mapPath, runFromLocation, startIoRun, waitForStore, type IoDef, type IoStatus} from "../io-run";
 import {claimPair, DESK_ROLE, joinStream, pairFromLocation, pairRoles, requestDesk, requestPair, RunStream, watchFromLocation, type PairInfo, type StreamJoin} from "../run-stream";
 import {applyPatch, type PatchOp} from "../json-patch";
-import {applyDocFontFiles, applyDocFonts} from "../doc-fonts";
+import {applyDocFontFiles, applyDocFonts, applyThemeFamilies} from "../doc-fonts";
 import {claimNamespace, transformDocument, type NamespaceClaim} from "../doc-transform";
 import {withRoomContext} from "../room-context";
 import {RUN_DP, VIEW_DP, declaredNames, nsName, nsTree, nsValue} from "../dp-namespace";
@@ -286,6 +286,7 @@ export class ArtifactViewer extends LitElement {
     this.releaseNamespace();
     applyDocFonts(null);
     applyDocFontFiles(null);
+    applyThemeFamilies(null);
     if (!this.previewDocument && !this.embedded) clearAppIdentity();
     super.disconnectedCallback();
   }
@@ -574,6 +575,7 @@ export class ArtifactViewer extends LitElement {
       this.rootCache.clear();
       applyDocFonts((document as {fonts?: unknown}).fonts);
       applyDocFontFiles((document as {fontFiles?: unknown}).fontFiles);
+      applyThemeFamilies(document);
       this.docStores = (document as {data?: {stores?: Record<string, StoreDef>}}).data?.stores ?? {};
       await ensureAddonsFor(document);
       const views = (document as {views?: ViewDef[]}).views ?? [];
@@ -781,6 +783,7 @@ export class ArtifactViewer extends LitElement {
       this.guardErrors = guardDocument(this.data.document);
       applyDocFonts(this.guardErrors.length ? null : (this.data.document as {fonts?: unknown}).fonts);
       applyDocFontFiles(this.guardErrors.length ? null : (this.data.document as {fontFiles?: unknown}).fontFiles);
+      applyThemeFamilies(this.guardErrors.length ? null : this.data.document);
       // Page d'artefact (ni aperçu ni intégration) : titre, icônes et manifeste propres, installable.
       if (!this.previewDocument && !this.embedded) applyAppIdentity(this.slug, String(fetched.title ?? ""), this.rawDocument, this.linkToken(), {description: fetched.description, version: fetched.version});
       this.syncViewFromHash();
