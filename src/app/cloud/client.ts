@@ -472,7 +472,10 @@ export async function fetchPublicArtifact(
   // Brouillon : ?draft=1 dans l'URL de la page (l'API ne le sert qu'aux membres du jeu).
   if (typeof location !== "undefined" && new URLSearchParams(location.search).get("draft") === "1") params.set("draft", "1");
   const q = params.toString() ? `?${params}` : "";
-  return apiFetch<PublicArtifact>(`/public/artifacts/${encodeURIComponent(slug)}${q}`);
+  // Toujours revalidé auprès de l'API (ETag, 304 sans corps) : une nouvelle version publiée
+  // (update_artifact, promote_artifact) se voit dès le chargement suivant, même si le navigateur
+  // garde une copie servie avec un `max-age`.
+  return apiFetch<PublicArtifact>(`/public/artifacts/${encodeURIComponent(slug)}${q}`, {cache: "no-cache"});
 }
 
 export async function fetchPublicCollection(
