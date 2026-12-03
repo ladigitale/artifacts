@@ -19,7 +19,9 @@ export class ArtifactLoader extends LitElement {
       min-height: var(--artifact-loader-height, min(60svh, 22rem));
       padding: 1rem;
       box-sizing: border-box;
-      --ink: var(--sc-base-content, #17130e);
+      --ink: var(--artifact-page-ink, var(--sc-base-content, #17130e));
+      /* Couleurs de page de l'artefact attendu (page-color.ts), posées par le viewer : pas de saut de couleur. */
+      background: var(--artifact-page-bg, transparent);
       --c1: var(--sc-deco-1, var(--sc-primary, #ff5fa2));
       --c2: var(--sc-deco-2, var(--sc-info, #19d3c5));
       --c3: var(--sc-deco-3, var(--sc-warning, #ffd23f));

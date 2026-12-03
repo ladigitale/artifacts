@@ -1,4 +1,5 @@
 import {loadApiBaseUrl, normalizeApiBase} from "./cloud/api-base";
+import {documentPageColors, rememberPageColor} from "./page-color";
 
 /**
  * Identité d'application d'un artefact ouvert en page (jamais en intégration ni en aperçu) : titre de l'onglet,
@@ -53,7 +54,7 @@ function head(tag: string, attrs: Record<string, string>): void {
 /** Pose l'identité de l'artefact `slug` (titre, icônes, manifeste) ; `clearAppIdentity` revient à celle d'Artefacts. */
 export function applyAppIdentity(slug: string, title: string, doc: unknown, linkToken: string | null, share: {description?: string | null; version?: number} = {}): void {
   if (typeof document === "undefined") return;
-  clearAppIdentity();
+  clearAppIdentity(true);
   const icon = readIcon(doc);
   const base = `${normalizeApiBase(loadApiBaseUrl())}/api/public/artifacts/${encodeURIComponent(slug)}`;
   const q = linkToken ? `?k=${encodeURIComponent(linkToken)}` : "";
@@ -71,7 +72,8 @@ export function applyAppIdentity(slug: string, title: string, doc: unknown, link
     if (png && link) link.setAttribute("href", png);
   });
   head("link", {rel: "manifest", href: `${base}/manifest.webmanifest${q}`});
-  head("meta", {name: "theme-color", content: icon?.background ?? "#111111"});
+  head("meta", {name: "theme-color", content: icon?.background ?? documentPageColors(doc)?.bg ?? "#111111"});
+  followPageColor(slug, icon?.background ?? null);
   head("meta", {name: "apple-mobile-web-app-title", content: (title || slug).slice(0, 30)});
   head("meta", {name: "apple-mobile-web-app-capable", content: "yes"});
   applyShareMeta(base, title || slug, share, readPageImage(doc), linkToken);
@@ -105,8 +107,9 @@ function applyShareMeta(base: string, title: string, share: {description?: strin
   }
 }
 
-export function clearAppIdentity(): void {
+export function clearAppIdentity(keepPageColor = false): void {
   if (typeof document === "undefined") return;
+  stopPageColor(!keepPageColor);
   while (owned.length) owned.pop()!.remove();
   while (replaced.length) {
     const {el, content} = replaced.pop()!;
@@ -145,4 +148,70 @@ function touchIconPng(url: string): Promise<string | null> {
       resolve(null);
     }
   });
+}
+
+/**
+ * Couleur du navigateur accordée à l'artefact : sans `icon.background` imposé, le fond réellement peint en haut de
+ * l'écran (premier fond opaque sous le point, à travers les shadow roots) devient `theme-color` (Chrome, Android)
+ * et le fond de `<html>` (Safari, qui teinte ses barres d'après la page, et le rebond du défilement). Relevé une
+ * fois par seconde, page visible seulement : un jeu qui change de fond d'écran en écran reste accordé.
+ */
+let colorTimer: ReturnType<typeof setInterval> | null = null;
+let previousHtmlBg: string | null = null;
+let lastColor = "";
+
+function opaque(color: string): boolean {
+  const m = /^rgba?\(([^)]+)\)$/.exec(color);
+  if (!m) return color !== "transparent" && color !== "";
+  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+  return parts.length < 4 || Number(parts[3]) >= 0.9;
+}
+
+/** Fond de `<html>` le temps du chargement (couleur de page de l'artefact) ; rendu par `clearAppIdentity`. */
+export function setLoadingPageColor(color: string | null): void {
+  if (typeof document === "undefined" || !color) return;
+  previousHtmlBg ??= document.documentElement.style.backgroundColor;
+  document.documentElement.style.backgroundColor = color;
+}
+
+/** Fond opaque peint au point (x, y), en descendant dans les shadow roots, ou `null`. */
+export function paintedBackground(x: number, y: number): string | null {
+  let el: Element | null = document.elementFromPoint(x, y);
+  for (let i = 0; el?.shadowRoot && i < 32; i++) {
+    const inner: Element | null = el.shadowRoot.elementFromPoint(x, y);
+    if (!inner || inner === el) break;
+    el = inner;
+  }
+  while (el && el !== document.documentElement) {
+    const bg = getComputedStyle(el).backgroundColor;
+    if (opaque(bg)) return bg;
+    el = el.parentElement ?? ((el.getRootNode() as ShadowRoot).host ?? null);
+  }
+  return null;
+}
+
+function samplePageColor(slug: string, imposed: string | null): void {
+  if (document.visibilityState !== "visible") return;
+  const color = paintedBackground(window.innerWidth / 2, 1);
+  if (!color || color === lastColor) return;
+  lastColor = color;
+  rememberPageColor(slug, color);
+  document.documentElement.style.backgroundColor = color;
+  if (!imposed) document.querySelector('meta[name="theme-color"][data-artifact-identity]')?.setAttribute("content", color);
+}
+
+function followPageColor(slug: string, imposed: string | null): void {
+  stopPageColor(false);
+  previousHtmlBg ??= document.documentElement.style.backgroundColor;
+  colorTimer = setInterval(() => samplePageColor(slug, imposed), 1000);
+  requestAnimationFrame(() => samplePageColor(slug, imposed));
+}
+
+function stopPageColor(restore: boolean): void {
+  if (colorTimer !== null) clearInterval(colorTimer);
+  colorTimer = null;
+  lastColor = "";
+  if (!restore) return;
+  if (previousHtmlBg !== null) document.documentElement.style.backgroundColor = previousHtmlBg;
+  previousHtmlBg = null;
 }

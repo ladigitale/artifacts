@@ -1,4 +1,5 @@
-import {applyAppIdentity, clearAppIdentity} from "../app-identity";
+import {applyAppIdentity, clearAppIdentity, setLoadingPageColor} from "../app-identity";
+import {applyPageColors, documentPageColors, rememberedPageColor, type PageColors} from "../page-color";
 import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/menu";
 import "@supersoniks/concorde/menu-item";
@@ -292,6 +293,12 @@ export class ArtifactViewer extends LitElement {
     applyThemeFamilies(null);
     if (!this.previewDocument && !this.embedded) clearAppIdentity();
     super.disconnectedCallback();
+  }
+
+  /** Couleurs de page pour `artifact-loader` (et fond de `<html>` sur une page d'artefact). */
+  private showPageColors(colors: PageColors | null) {
+    applyPageColors(this, colors);
+    if (!this.previewDocument && !this.embedded) setLoadingPageColor(colors?.bg ?? null);
   }
 
   private onHash = () => {
@@ -734,6 +741,8 @@ export class ArtifactViewer extends LitElement {
     this.loading = true;
     this.scriptsReady = false;
     this.error = "";
+    // Attente aux couleurs de l'artefact : fond relevé à la visite précédente, puis celui du document reçu.
+    if (this.slug && !this.previewDocument) this.showPageColors(rememberedPageColor(this.slug));
     this.clearTransformWatchers();
     this.clearLiveData();
     let pairError = "";
@@ -789,6 +798,7 @@ export class ArtifactViewer extends LitElement {
       applyDocFonts(this.guardErrors.length ? null : (this.data.document as {fonts?: unknown}).fonts);
       applyDocFontFiles(this.guardErrors.length ? null : (this.data.document as {fontFiles?: unknown}).fontFiles);
       applyThemeFamilies(this.guardErrors.length ? null : this.data.document);
+      this.showPageColors(documentPageColors(this.data.document, this.viewId) ?? (this.slug ? rememberedPageColor(this.slug) : null));
       // Page d'artefact (ni aperçu ni intégration) : titre, icônes et manifeste propres, installable.
       if (!this.previewDocument && !this.embedded) applyAppIdentity(this.slug, String(fetched.title ?? ""), this.rawDocument, this.linkToken(), {description: fetched.description, version: fetched.version});
       this.syncViewFromHash();
