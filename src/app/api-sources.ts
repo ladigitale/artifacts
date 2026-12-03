@@ -79,6 +79,11 @@ type StartOptions = {
   out: string;
   stateOut: string;
   resolve: (path: string) => string;
+  /**
+   * Valeur de départ d'un chemin de `vary` (valeur initiale d'un store du document) : lue tant que son DP
+   * n'existe pas encore, pour que le premier appel parte déjà avec elle au lieu d'être aussitôt refait.
+   */
+  initial?: (path: string) => unknown;
   /** Appelé avec la valeur publiée (pour les transforms qui lisent la source). */
   onData?: (value: unknown) => void;
 };
@@ -99,7 +104,7 @@ export function startApiSource(o: StartOptions): () => void {
 
   const load = async (force: boolean) => {
     if (stopped) return;
-    const params = varyParams(o.def, (p) => get(o.resolve(p)));
+    const params = varyParams(o.def, (p) => get(o.resolve(p)) ?? o.initial?.(p));
     if (params === null) {
       lastQuery = null;
       publishState({status: "idle", error: null});
