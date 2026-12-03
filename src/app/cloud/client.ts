@@ -501,7 +501,26 @@ export async function fetchPublicCollection(
   return data.member ?? [];
 }
 
-export type CollectionLiveCredentials = {hubUrl: string; token: string; topic: string; expiresIn: number};
+/**
+ * Source d'API d'un artefact publié (`data.sources.<x>.api`) : `GET …/sources/{nom}?p[param]=…`.
+ * Tadaaa relit la déclaration dans le document en ligne et n'accepte du visiteur que les paramètres
+ * de `vary`. Réponse `{data}` (JSON de l'API, donnée externe).
+ */
+export async function fetchApiSource(
+  slug: string,
+  name: string,
+  params: Record<string, string>,
+  linkToken?: string | null,
+): Promise<unknown> {
+  const q = new URLSearchParams();
+  if (linkToken) q.set("k", linkToken);
+  for (const [k, v] of Object.entries(params)) q.set(`p[${k}]`, v);
+  const qs = q.toString() ? `?${q}` : "";
+  const res = await apiFetch<{data?: unknown}>(`/public/artifacts/${encodeURIComponent(slug)}/sources/${encodeURIComponent(name)}${qs}`);
+  return res.data ?? null;
+}
+
+export type CollectionLiveCredentials ={hubUrl: string; token: string; topic: string; expiresIn: number};
 
 /**
  * Abonnement en direct à une collection (`GET …/collections/{nom}/live`, mêmes droits que la

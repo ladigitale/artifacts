@@ -24,6 +24,7 @@ import {ensureAddonsFor} from "../addons";
 import {startSinks, type SinkDef} from "../sinks";
 import {applyLive, sortAndLimit, startCollectionLive, type LiveMessage, type LiveRow} from "../collection-live";
 import {startPlaces, type PlacesDef} from "../places";
+import {isApiSource, startApiSource, type ApiSourceDef} from "../api-sources";
 import {persistDecl, persistKey, plain, readSaved, writeSaved} from "../persist";
 import {OnlineSave, onlineDecl} from "../online-save";
 import {mapPath, runFromLocation, startIoRun, waitForStore, type IoDef, type IoStatus} from "../io-run";
@@ -224,6 +225,8 @@ export class ArtifactViewer extends LitElement {
   /** Désabonnement du DataProvider des vues (`artifactView`). */
   private viewUnsub: (() => void) | null = null;
   private refreshTimers: number[] = [];
+  /** Sources d'API (`data.sources.<x>.api`) en cours : arrêtées avec les autres données vivantes. */
+  private apiStops: Array<() => void> = [];
   /** Sources de collection lues (canaux compris), pour la relecture qui suit un envoi. */
   private liveSources = new Map<string, {collection: string; channels: string[]; sort?: string; limit?: number}>();
   private refreshSoonTimer = 0;
@@ -365,6 +368,8 @@ export class ArtifactViewer extends LitElement {
   private clearLiveData() {
     this.refreshTimers.forEach((t) => clearInterval(t));
     this.refreshTimers = [];
+    this.apiStops.forEach((stop) => stop());
+    this.apiStops = [];
     if (this.refreshSoonTimer) clearTimeout(this.refreshSoonTimer);
     this.refreshSoonTimer = 0;
     this.refreshSoonPending.clear();
@@ -1035,10 +1040,17 @@ export class ArtifactViewer extends LitElement {
     };
     const sources = doc.data?.sources ?? {};
     this.sourceData = {};
+    // Document patché en direct : les sources d'API repartent de leur nouvelle déclaration, sans doublon.
+    this.apiStops.forEach((stop) => stop());
+    this.apiStops = [];
     const k = this.linkToken();
     const rk = this.readKey();
 
     for (const [name, src] of Object.entries(sources)) {
+      if (isApiSource(src)) {
+        this.startApiSourceFor(name, src, k);
+        continue;
+      }
       if (typeof src.asset === "string") {
         await this.loadAssetSource(name, src.asset, src.key);
         continue;
@@ -1085,6 +1097,37 @@ export class ArtifactViewer extends LitElement {
     }
 
     await this.publishTransforms();
+  }
+
+  /**
+   * Source d'API publique (`{api, endpoint, params, vary?, key?, refresh?}`, `src/app/api-sources.ts`) : interrogée
+   * par Tadaaa, publiée dans `<nom>` et `<nom>State`. Aperçu de l'atelier : aucun appel (source vide, état idle).
+   */
+  private startApiSourceFor(name: string, src: ApiSourceDef, k: string | null) {
+    const out = this.n(name);
+    const stateOut = this.n(`${name}State`);
+    this.sourceData[name] = [];
+    if (this.previewDocument) {
+      set(out, {member: []});
+      set(stateOut, {status: "idle", error: null, updatedAt: null});
+      return;
+    }
+    this.apiStops.push(
+      startApiSource({
+        slug: this.slug,
+        linkToken: k,
+        name,
+        def: src,
+        out,
+        stateOut,
+        resolve: (path) => (this.ns ? nsValue(this.ns, this.nsNames, path) : path),
+        onData: (value) => {
+          const v = value as {member?: unknown};
+          this.sourceData[name] = Array.isArray(v?.member) ? v.member : value;
+          void this.publishTransforms();
+        },
+      }),
+    );
   }
 
   /**

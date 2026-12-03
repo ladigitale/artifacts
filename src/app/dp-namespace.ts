@@ -55,7 +55,7 @@ export function declaredNames(doc: unknown, slug: string): Set<string> {
   const out = new Set<string>([`artifact:${slug}`, VIEW_DP, RUN_DP]);
   const d = (doc ?? {}) as {
     data?: {
-      sources?: Record<string, {collection?: string; asset?: string}>;
+      sources?: Record<string, {collection?: string; asset?: string; api?: string}>;
       transforms?: Record<string, unknown>;
       stores?: Record<string, {dataProvider?: string}>;
       places?: Record<string, unknown>;
@@ -65,6 +65,8 @@ export function declaredNames(doc: unknown, slug: string): Set<string> {
   for (const [name, src] of Object.entries(d.data?.sources ?? {})) {
     addName(out, name);
     addName(out, src?.collection);
+    // Source d'API : état publié à côté de la réponse.
+    if (typeof src?.api === "string") addName(out, `${name}State`);
   }
   for (const name of Object.keys(d.data?.transforms ?? {})) addName(out, name);
   for (const [id, def] of Object.entries(d.data?.stores ?? {})) {
