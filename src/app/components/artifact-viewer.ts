@@ -1131,6 +1131,7 @@ export class ArtifactViewer extends LitElement {
         out,
         stateOut,
         resolve: (path) => (this.ns ? nsValue(this.ns, this.nsNames, path) : path),
+        initial: (path) => this.storeInitialAt(path),
         onData: (value) => {
           const v = value as {member?: unknown};
           this.sourceData[name] = Array.isArray(v?.member) ? v.member : value;
@@ -1138,6 +1139,22 @@ export class ArtifactViewer extends LitElement {
         },
       }),
     );
+  }
+
+  /** Valeur initiale déclarée d'un chemin pointé `store.clé…` (`data.stores`), ou undefined. */
+  private storeInitialAt(path: string): unknown {
+    const [root, ...rest] = path.split(".");
+    const def = Object.entries(this.docStores).find(([id, d]) => (d.dataProvider || id) === root)?.[1];
+    if (!def || def.initial == null) return undefined;
+    let initial: unknown = def.initial;
+    if (typeof initial === "string") {
+      try {
+        initial = JSON.parse(initial);
+      } catch {
+        return undefined;
+      }
+    }
+    return pickPath(initial, rest.join("."));
   }
 
   /**

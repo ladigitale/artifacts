@@ -8,7 +8,8 @@
  * (`wiki`, `vary: {title: "choix.titre"}`) et une source dont l'API tombe (`panne`). Le serveur du smoke joue
  * Tadaaa (`GET …/sources/{nom}?p[param]=…`) et compte les appels.
  * Vérifie : réponse publiée (et sa partie `key`), état `<nom>State`, source en idle sans valeur de vary,
- * relecture quand le choix change (et seulement alors), erreur lisible, aucune erreur JS / CSP.
+ * relecture quand le choix change (et seulement alors), premier appel déjà réglé par la valeur initiale d'un store
+ * (`ville`, sans second appel), erreur lisible, aucune erreur JS / CSP.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -38,7 +39,7 @@ const server = http.createServer((q, r) => {
     (calls[name] ??= []).push(p);
     keys.add(u.searchParams.get("k"));
     if (name === "meteo") return json(r, 200, {data: {latitude: 48.85, current: {time: "2026-12-01T12:00", temperature_2m: 12.5}}});
-    if (name === "wiki") return json(r, 200, {data: {title: p.title, extract: `Résumé de ${p.title}.`}});
+    if (name === "wiki" || name === "ville") return json(r, 200, {data: {title: p.title, extract: `Résumé de ${p.title}.`}});
     return json(r, 502, {title: "An error occurred", detail: "L’API a répondu 500.", status: 502});
   }
   if (/^\/api\/public\/artifacts\/([^/]+)/.test(u.pathname)) {
@@ -71,6 +72,7 @@ check("source fixe : partie `key` publiée", (await text(page, "temp")) === "12.
 check("source fixe : état ready", (await text(page, "meteo-status")) === "ready", await text(page, "meteo-status"));
 check("source fixe : aucun paramètre du visiteur", JSON.stringify(calls.meteo) === "[{}]", JSON.stringify(calls.meteo));
 check("lien secret de la page transmis", keys.size === 1 && keys.has("tok"), JSON.stringify([...keys]));
+check("vary lu dans un store : un seul appel, avec sa valeur initiale", JSON.stringify(calls.ville) === '[{"title":"Nantes"}]', JSON.stringify(calls.ville));
 check("vary sans valeur : source en idle, aucun appel", (await text(page, "wiki-status")) === "idle" && !calls.wiki, `${await text(page, "wiki-status")} ${JSON.stringify(calls.wiki)}`);
 check("API en panne : état error et message lisible", (await text(page, "panne-status")) === "error" && /500/.test(await text(page, "panne-error")), `${await text(page, "panne-status")} ${await text(page, "panne-error")}`);
 
