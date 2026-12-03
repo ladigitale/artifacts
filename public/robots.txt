@@ -29,3 +29,4 @@ Disallow: /admin
 Disallow: /cloud
 
 Sitemap: https://artifacts.tadaaa.space/sitemap.xml
+Sitemap: https://artifacts.tadaaa.space/sitemap-artefacts.xml
