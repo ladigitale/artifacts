@@ -58,8 +58,11 @@ export function applyAppIdentity(slug: string, title: string, doc: unknown, link
   const icon = readIcon(doc);
   const base = `${normalizeApiBase(loadApiBaseUrl())}/api/public/artifacts/${encodeURIComponent(slug)}`;
   const q = linkToken ? `?k=${encodeURIComponent(linkToken)}` : "";
-  previousTitle ??= document.title;
+  // Page servie par la coquille de l'API : son <title> porte déjà celui de l'artefact, le site garde le sien.
+  previousTitle ??= document.querySelector<HTMLElement>("title[data-site-title]")?.dataset.siteTitle ?? document.title;
   if (title) document.title = title;
+  // Couleur du navigateur de la coquille : celle du viewer (suivie au fil de la page) la remplace.
+  document.querySelectorAll('meta[name="theme-color"][data-artifact-page]').forEach((el) => el.remove());
   // Les favicons d'Artefacts restent dans le DOM mais passent après celles de l'artefact.
   document.querySelectorAll('link[rel~="icon"]:not([data-artifact-identity])').forEach((l) => l.setAttribute("data-artifacts-icon", l.getAttribute("rel") ?? "icon"));
   document.querySelectorAll("link[data-artifacts-icon]").forEach((l) => l.setAttribute("rel", "x-icon-off"));
@@ -122,6 +125,9 @@ export function clearAppIdentity(keepPageColor = false): void {
   });
   if (previousTitle !== null) document.title = previousTitle;
   previousTitle = null;
+  // On quitte l'artefact sans recharger : balises écrites par la coquille de l'API (icône, canonique, partage,
+  // couleur de fond, données structurées) retirées, le site n'en a pas d'équivalent à rendre.
+  if (!keepPageColor) document.querySelectorAll("[data-artifact-page]").forEach((el) => el.remove());
 }
 
 /** PNG 180 × 180 (data:) d'une icône SVG ou image, ou `null` (chargement refusé, canvas indisponible). */
