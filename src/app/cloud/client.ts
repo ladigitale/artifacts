@@ -520,6 +520,36 @@ export async function fetchApiSource(
   return res.data ?? null;
 }
 
+/** Appareil connecté d'un artefact (`data.devices.<nom>`) : ceux du visiteur connecté, jamais d'un autre compte. */
+export type DeviceReading = {
+  devices: Array<{id: string; type: string; model: string; alias: string}>;
+  device: string | null;
+  state: unknown;
+};
+
+export async function fetchDevice(slug: string, name: string, device: string | null, linkToken?: string | null): Promise<DeviceReading> {
+  const q = new URLSearchParams();
+  if (device) q.set("device", device);
+  if (linkToken) q.set("k", linkToken);
+  const qs = q.toString() ? `?${q}` : "";
+  return apiFetch<DeviceReading>(`/public/artifacts/${encodeURIComponent(slug)}/devices/${encodeURIComponent(name)}${qs}`);
+}
+
+/** Commande `{ressource: {propriété: valeur}}` vers l'appareil `device` (ou celui que la déclaration désigne). */
+export async function postDeviceControl(
+  slug: string,
+  name: string,
+  device: string | null,
+  command: unknown,
+  linkToken?: string | null,
+): Promise<{ok: boolean; device: string}> {
+  const qs = linkToken ? `?k=${encodeURIComponent(linkToken)}` : "";
+  return apiFetch(`/public/artifacts/${encodeURIComponent(slug)}/devices/${encodeURIComponent(name)}/control${qs}`, {
+    method: "POST",
+    body: JSON.stringify({device, command}),
+  });
+}
+
 export type CollectionLiveCredentials ={hubUrl: string; token: string; topic: string; expiresIn: number};
 
 /**

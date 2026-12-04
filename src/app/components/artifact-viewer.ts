@@ -25,6 +25,7 @@ import {ensureAddonsFor} from "../addons";
 import {startSinks, type SinkDef} from "../sinks";
 import {applyLive, sortAndLimit, startCollectionLive, type LiveMessage, type LiveRow} from "../collection-live";
 import {startPlaces, type PlacesDef} from "../places";
+import {isDeviceDef, startDevice, withDeviceActions, type DeviceDef, type DeviceHandle} from "../devices";
 import {isApiSource, startApiSource, type ApiSourceDef} from "../api-sources";
 import {persistDecl, persistKey, plain, readSaved, writeSaved} from "../persist";
 import {OnlineSave, onlineDecl} from "../online-save";
@@ -241,6 +242,8 @@ export class ArtifactViewer extends LitElement {
   private refreshSoonPending = new Set<string>();
   private stopSinks: (() => void) | null = null;
   private stopPlaces: (() => void) | null = null;
+  /** Appareils connectés (`data.devices`), par nom effectif (cible des `sonic-action`). */
+  private devices = new Map<string, DeviceHandle>();
   private stopIo: (() => void) | null = null;
   /** Flux du run (io.stream) et document reçu avant transformation (cible des document.patch). */
   private runStream: RunStream | null = null;
@@ -270,6 +273,7 @@ export class ArtifactViewer extends LitElement {
     super.connectedCallback();
     // Ancres internes (`#programme` vers l'id d'un élément, pas d'une vue) : dans les deux modes.
     this.addEventListener("click", this.onAnchorClick);
+    this.addEventListener("sonic-action", this.onDeviceAction);
     if (this.embedded) {
       this.addEventListener("click", this.onEmbeddedClick);
     } else {
@@ -281,6 +285,7 @@ export class ArtifactViewer extends LitElement {
   disconnectedCallback() {
     window.removeEventListener("hashchange", this.onHash);
     this.removeEventListener("click", this.onAnchorClick);
+    this.removeEventListener("sonic-action", this.onDeviceAction);
     this.removeEventListener("click", this.onEmbeddedClick);
     this.clearTransformWatchers();
     this.stopOnline();
@@ -391,6 +396,8 @@ export class ArtifactViewer extends LitElement {
     this.stopSinks = null;
     this.stopPlaces?.();
     this.stopPlaces = null;
+    this.devices.forEach((d) => d.stop());
+    this.devices.clear();
     this.stopIo?.();
     this.stopIo = null;
     this.runStream?.stop();
@@ -579,7 +586,7 @@ export class ArtifactViewer extends LitElement {
       const before = JSON.stringify(dataPart(this.rawDocument));
       this.rawDocument = applyPatch(this.rawDocument, patch);
       const roomContext = {slug: this.slug, api: loadApiBaseUrl(), linkToken: this.linkToken(), preview: false};
-      const document = transformDocument(withRoomContext(withAgentLibraries(this.rawDocument), roomContext));
+      const document = transformDocument(withDeviceActions(withRoomContext(withAgentLibraries(this.rawDocument), roomContext)));
       const errors = guardDocument(document);
       if (errors.length) throw new Error(`${errors[0].path} : ${errors[0].message}`);
       this.data = {...this.data, document};
@@ -787,7 +794,7 @@ export class ArtifactViewer extends LitElement {
       };
       this.data = {
         ...fetched,
-        document: transformDocument(withRoomContext(withAgentLibraries(fetched.document), roomContext)),
+        document: transformDocument(withDeviceActions(withRoomContext(withAgentLibraries(fetched.document), roomContext))),
       };
       this.bindingCache.clear();
       this.releaseNamespace();
@@ -825,6 +832,7 @@ export class ArtifactViewer extends LitElement {
         }
         const places = (this.data.document as {data?: {places?: Record<string, PlacesDef>}}).data?.places;
         if (!this.previewDocument && places) this.stopPlaces = startPlaces(this.slug, this.linkToken(), this.nsPlaces(places), (n) => this.nsPlaceName(n));
+        this.startDevices();
         if (target?.role === "watcher" && join) {
           if (join.status !== "pending") this.ioStatus = {state: "closed", message: "Le direct est terminé."};
           void this.startStream(join, target, {});
@@ -1320,6 +1328,50 @@ export class ArtifactViewer extends LitElement {
     }
     return root;
   }
+
+  /**
+   * Appareils connectés (`data.devices`, `src/app/devices.ts`) : ceux du visiteur connecté. Aperçu de l'atelier :
+   * aucun appel (DP vides, état idle).
+   */
+  private startDevices() {
+    this.devices.forEach((d) => d.stop());
+    this.devices.clear();
+    const defs = (this.data?.document as {data?: {devices?: Record<string, unknown>}} | undefined)?.data?.devices ?? {};
+    for (const [name, def] of Object.entries(defs)) {
+      if (!isDeviceDef(def)) continue;
+      const out = this.n(name);
+      const stateOut = this.n(`${name}State`);
+      if (this.previewDocument) {
+        set(out, {devices: [], device: null, state: null});
+        set(stateOut, {status: "idle", code: null, error: null, updatedAt: null});
+        continue;
+      }
+      this.devices.set(
+        out,
+        startDevice({
+          slug: this.slug,
+          linkToken: this.linkToken(),
+          name,
+          def: def as DeviceDef,
+          out,
+          stateOut,
+          resolve: (path) => (this.ns ? nsValue(this.ns, this.nsNames, path) : path),
+        }),
+      );
+    }
+  }
+
+  /** `sonic-action` visant un appareil (`dispatch-event` ajouté par withDeviceActions) : commande transmise. */
+  private onDeviceAction = (e: Event) => {
+    if (this.devices.size === 0) return;
+    const el = e.composedPath()[0] as {target?: unknown} | undefined;
+    const target = typeof el?.target === "string" ? el.target.trim() : "";
+    const device = this.devices.get(target);
+    if (!device) return;
+    const detail = (e as CustomEvent<{type?: unknown; payload?: unknown}>).detail;
+    if (typeof detail?.type !== "string") return;
+    device.dispatch({type: detail.type, payload: detail.payload});
+  };
 
   private nsPlaceName(name: string): string {
     return this.ns ? nsValue(this.ns, this.nsNames, name) : name;

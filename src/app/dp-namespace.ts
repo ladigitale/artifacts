@@ -59,6 +59,7 @@ export function declaredNames(doc: unknown, slug: string): Set<string> {
       transforms?: Record<string, unknown>;
       stores?: Record<string, {dataProvider?: string}>;
       places?: Record<string, unknown>;
+      devices?: Record<string, unknown>;
     };
     views?: {root?: unknown}[];
   };
@@ -74,6 +75,11 @@ export function declaredNames(doc: unknown, slug: string): Set<string> {
     addName(out, def?.dataProvider);
   }
   for (const name of Object.keys(d.data?.places ?? {})) addName(out, name);
+  // Appareils connectés : état, et cible des commandes (`sonic-action target`), plus `<nom>State`.
+  for (const name of Object.keys(d.data?.devices ?? {})) {
+    addName(out, name);
+    addName(out, `${name}State`);
+  }
   for (const v of d.views ?? []) collectFromNode(v?.root, out);
   return out;
 }
