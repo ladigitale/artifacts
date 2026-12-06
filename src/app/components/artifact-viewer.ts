@@ -4,6 +4,11 @@ import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/menu";
 import "@supersoniks/concorde/menu-item";
 import "@supersoniks/concorde/sdui";
+import "@supersoniks/concorde/modal";
+import "@supersoniks/concorde/modal-title";
+import "@supersoniks/concorde/modal-content";
+import "@supersoniks/concorde/modal-actions";
+import {detectInAppBrowser, externalBrowserUrl, inAppNoticeSeen, markInAppNoticeSeen, type InAppBrowser} from "../in-app-browser";
 import "./artifact-loader";
 import "./artifact-a2ui-view";
 import {agentStackLibrary, injectAgentStackStyles} from "@ladigitale/agent-stack/libraries";
@@ -220,6 +225,9 @@ export class ArtifactViewer extends LitElement {
   @state() private scriptsReady = false;
   @state() private docStores: Record<string, StoreDef> = {};
   @state() private ioStatus: IoStatus | null = null;
+  /** App hôte (Instagram, Facebook…) quand l'artefact est ouvert dans son navigateur intégré. */
+  @state() private inApp: InAppBrowser | null = null;
+  @state() private linkCopied = false;
 
   private sourceData: Record<string, unknown> = {};
   private transformUnsubs: Array<() => void> = [];
@@ -275,6 +283,7 @@ export class ArtifactViewer extends LitElement {
     } else {
       window.addEventListener("hashchange", this.onHash);
     }
+    if (!this.embedded && !this.previewDocument && !inAppNoticeSeen()) this.inApp = detectInAppBrowser();
     void this.load();
   }
 
@@ -1495,6 +1504,51 @@ export class ArtifactViewer extends LitElement {
     return root ? html`<sonic-sdui .props=${root}></sonic-sdui>` : html`<artifact-loader></artifact-loader>`;
   }
 
+  private closeInApp() {
+    markInAppNoticeSeen();
+    this.inApp = null;
+  }
+
+  private async copyLink() {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      this.linkCopied = true;
+    } catch {
+      this.linkCopied = false;
+    }
+  }
+
+  /** Invite à quitter le navigateur intégré d'une app : WebGL, son et plein écran y marchent mal. */
+  private renderInAppNotice() {
+    const a = this.inApp;
+    if (!a) return nothing;
+    const out = externalBrowserUrl(location.href, a.os);
+    const browser = a.os === "ios" ? "Safari" : "ton navigateur";
+    return html`<sonic-modal maxWidth="min(100vw, 26rem)" .visible=${true} @hidden=${() => this.closeInApp()}>
+      <sonic-modal-title>Ouvre-le dans ${browser}</sonic-modal-title>
+      <sonic-modal-content>
+        <p class="m-0">
+          Tu es dans le navigateur intégré à ${a.app} : les animations, le son et le plein écran risquent de mal
+          marcher.
+        </p>
+        ${a.os === "android" && out
+          ? nothing
+          : html`<p class="m-0 mt-2">Sinon : menu ⋯ en haut à droite, puis « Ouvrir dans le navigateur ».</p>`}
+      </sonic-modal-content>
+      <sonic-modal-actions>
+        <sonic-button variant="ghost" @click=${() => this.closeInApp()}>Ignorer</sonic-button>
+        <sonic-button variant="ghost" @click=${() => this.copyLink()}
+          >${this.linkCopied ? "Copié" : "Copier le lien"}</sonic-button
+        >
+        ${out
+          ? html`<sonic-button type="primary" href=${out} @click=${() => markInAppNoticeSeen()}
+              >Ouvrir dans ${browser}</sonic-button
+            >`
+          : nothing}
+      </sonic-modal-actions>
+    </sonic-modal>`;
+  }
+
   render() {
     if (this.loading) {
       return html`<artifact-loader></artifact-loader>`;
@@ -1552,6 +1606,7 @@ export class ArtifactViewer extends LitElement {
             `
           : nothing}
         ${this.renderIoStatus()}
+        ${this.renderInAppNotice()}
         <div class="artifact-sdui flex-1 min-h-[12rem] ${paddingClass(frame.padding)}">
           ${this.renderBody(root)}
         </div>
