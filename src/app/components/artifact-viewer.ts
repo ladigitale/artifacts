@@ -39,7 +39,9 @@ import {applyPatch, type PatchOp} from "../json-patch";
 import {applyDocFontFiles, applyDocFonts, applyThemeFamilies} from "../doc-fonts";
 import {claimNamespace, transformDocument, type NamespaceClaim} from "../doc-transform";
 import {withRoomContext} from "../room-context";
-import {RUN_DP, VIEW_DP, declaredNames, nsName, nsTree, nsValue} from "../dp-namespace";
+import {MESSAGE_DP, RUN_DP, VIEW_DP, declaredNames, nsName, nsTree, nsValue} from "../dp-namespace";
+import {startUsage} from "../usage";
+import "./artifact-message-form";
 import {dp, set} from "@supersoniks/concorde/utils";
 import DataBindObserver from "@supersoniks/concorde/core/utils/DataBindObserver";
 import tailwind from "../../css/tailwind";
@@ -248,6 +250,10 @@ export class ArtifactViewer extends LitElement {
   private liveGen = 0;
   private refreshSoonPending = new Set<string>();
   private stopSinks: (() => void) | null = null;
+  private stopUsage: (() => void) | null = null;
+  private stopMessageWatch: (() => void) | null = null;
+  /** Formulaire « Laisser un message » ouvert (`data.messages.enabled`). */
+  @state() private messageOpen = false;
   private stopPlaces: (() => void) | null = null;
   private stopIo: (() => void) | null = null;
   /** Flux du run (io.stream) et document reçu avant transformation (cible des document.patch). */
@@ -398,6 +404,11 @@ export class ArtifactViewer extends LitElement {
     this.sourceReadAt.clear();
     this.stopSinks?.();
     this.stopSinks = null;
+    this.stopUsage?.();
+    this.stopUsage = null;
+    this.stopMessageWatch?.();
+    this.stopMessageWatch = null;
+    this.messageOpen = false;
     this.stopPlaces?.();
     this.stopPlaces = null;
     this.stopIo?.();
@@ -832,6 +843,12 @@ export class ArtifactViewer extends LitElement {
             onSent: (collection) => this.refreshSoon(collection),
           });
         }
+        const docData = (this.data.document as {data?: {stats?: unknown}}).data;
+        // Statistiques anonymes : pages publiées seulement, sans compter les membres qui modifient l'artefact.
+        if (!this.previewDocument && !this.embedded && !this.data.canWrite) {
+          this.stopUsage = startUsage(this.slug, this.linkToken(), docData?.stats, (p) => mapPath(p, (n) => this.n(n)));
+        }
+        if (this.messagesDef() && !this.previewDocument) this.watchMessageStore();
         const places = (this.data.document as {data?: {places?: Record<string, PlacesDef>}}).data?.places;
         if (!this.previewDocument && places) this.stopPlaces = startPlaces(this.slug, this.linkToken(), this.nsPlaces(places), (n) => this.nsPlaceName(n));
         if (target?.role === "watcher" && join) {
@@ -1437,6 +1454,56 @@ export class ArtifactViewer extends LitElement {
       });
   }
 
+  /** `data.messages` du document s'il active les messages (`{enabled: true, label?}`). */
+  private messagesDef(): {label: string} | null {
+    const m = (this.data?.document as {data?: {messages?: {enabled?: unknown; label?: unknown}}} | undefined)?.data?.messages;
+    if (!m || m.enabled !== true) return null;
+    return {label: typeof m.label === "string" ? m.label.slice(0, 40) : ""};
+  }
+
+  /** Chaque `open` envoyé au store réservé `artifactMessage` ouvre le formulaire. */
+  private watchMessageStore() {
+    this.stopMessageWatch?.();
+    let last = 0;
+    try {
+      const provider = dp(this.n(MESSAGE_DP)) as {
+        onAssign?: (cb: (v: unknown) => void) => void;
+        offAssign?: (cb: (v: unknown) => void) => void;
+      };
+      const cb = (v: unknown) => {
+        const n = Number((v as {n?: unknown} | null)?.n ?? 0);
+        if (Number.isFinite(n) && n > last) {
+          last = n;
+          this.messageOpen = true;
+        }
+      };
+      provider.onAssign?.(cb);
+      this.stopMessageWatch = () => provider.offAssign?.(cb);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private renderMessages() {
+    const def = this.messagesDef();
+    if (!def || this.previewDocument) return nothing;
+    return html`<div class="sr-only" aria-hidden="true">
+        <sonic-store
+          id=${this.n(MESSAGE_DP)}
+          dataProvider=${this.n(MESSAGE_DP)}
+          initial='{"n":0}'
+          reducer='{"n": $state.n + ($action.type = "open" ? 1 : 0)}'
+        ></sonic-store>
+      </div>
+      <artifact-message-form
+        .slug=${this.slug}
+        .linkToken=${this.linkToken()}
+        .label=${def.label}
+        .open=${this.messageOpen}
+        @close=${() => (this.messageOpen = false)}
+      ></artifact-message-form>`;
+  }
+
   private renderDocStores() {
     const entries = Object.entries(this.docStores);
     if (!entries.length) return nothing;
@@ -1607,6 +1674,7 @@ export class ArtifactViewer extends LitElement {
           : nothing}
         ${this.renderIoStatus()}
         ${this.renderInAppNotice()}
+        ${this.renderMessages()}
         <div class="artifact-sdui flex-1 min-h-[12rem] ${paddingClass(frame.padding)}">
           ${this.renderBody(root)}
         </div>

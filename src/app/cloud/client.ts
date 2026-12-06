@@ -619,6 +619,34 @@ export async function postIntakeRecord(
   throw new IntakeError(message, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
 }
 
+/**
+ * Message d'un visiteur à l'auteur·e (`data.messages.enabled` dans le document publié) :
+ * `POST /api/public/artifacts/{slug}/messages`, anonyme.
+ */
+export async function postArtifactMessage(
+  slug: string,
+  body: {text: string; contact?: string},
+  linkToken?: string | null,
+): Promise<void> {
+  const q = linkToken ? `?k=${encodeURIComponent(linkToken)}` : "";
+  const base = `${normalizeApiBase(loadApiBaseUrl())}/api`;
+  const res = await fetch(`${base}/public/artifacts/${encodeURIComponent(slug)}/messages${q}`, {
+    method: "POST",
+    credentials: "omit",
+    headers: {Accept: "application/json", "Content-Type": "application/json"},
+    body: JSON.stringify(body.contact ? body : {text: body.text}),
+  });
+  if (res.ok) return;
+  let message = `HTTP ${res.status}`;
+  try {
+    const j = (await res.json()) as {detail?: string; title?: string; error?: string};
+    message = j.detail || j.error || j.title || message;
+  } catch {
+    /* corps non JSON */
+  }
+  throw new ApiError(message, res.status);
+}
+
 export async function listVersions(idOrSlug: string): Promise<
   {version: number; createdAt: string; note?: string | null; current: boolean}[]
 > {

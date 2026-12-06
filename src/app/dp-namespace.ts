@@ -16,6 +16,8 @@ const STORE_TAG = "sonic-store";
 export const VIEW_DP = "artifactView";
 /** Run en cours, publié par le viewer : `{runId, role, watchUrl, status}` (lien « regarder », QR code). */
 export const RUN_DP = "artifactRun";
+/** Store du viewer : `sonic-action target="artifactMessage" type="open"` ouvre le formulaire de message (`data.messages.enabled`). */
+export const MESSAGE_DP = "artifactMessage";
 const NAME = /^[A-Za-z_][\w:-]*$/;
 
 type Node = Record<string, unknown>;
@@ -52,7 +54,7 @@ function collectFromNode(node: unknown, out: Set<string>, depth = 0): void {
 
 /** Noms que le document publie ou lit dans le PublisherManager. */
 export function declaredNames(doc: unknown, slug: string): Set<string> {
-  const out = new Set<string>([`artifact:${slug}`, VIEW_DP, RUN_DP]);
+  const out = new Set<string>([`artifact:${slug}`, VIEW_DP, RUN_DP, MESSAGE_DP]);
   const d = (doc ?? {}) as {
     data?: {
       sources?: Record<string, {collection?: string; asset?: string; api?: string}>;
