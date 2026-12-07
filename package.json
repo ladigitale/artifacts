@@ -57,7 +57,7 @@
   },
   "dependencies": {
     "@ladigitale/agent-stack": "github:ladigitale/agent-stack#d68939069d058b2daae79a5f151bee8cc0a363cd",
-    "@supersoniks/creative-stack": "github:ladigitale/creative-stack#057dbec8530a802ea0ba64de73a089a93d724953",
+    "@supersoniks/creative-stack": "github:ladigitale/creative-stack#4912a45d4549288530c30607f3d74bf9116b2d5e",
     "pixi.js": "8.19.0",
     "three": "0.180.0",
     "maplibre-gl": "5.24.0"
