@@ -289,7 +289,12 @@ export class ArtifactViewer extends LitElement {
     } else {
       window.addEventListener("hashchange", this.onHash);
     }
-    if (!this.embedded && !this.previewDocument && !inAppNoticeSeen()) this.inApp = detectInAppBrowser();
+    if (!this.embedded && !this.previewDocument && !inAppNoticeSeen()) {
+      // iOS : la webview des apps (WKWebView) tient bien WebGL et le son, et aucun lien ne sort de façon fiable
+      // vers Safari depuis Instagram : pas d'invitation.
+      const a = detectInAppBrowser();
+      this.inApp = a && a.os !== "ios" ? a : null;
+    }
     void this.load();
   }
 
