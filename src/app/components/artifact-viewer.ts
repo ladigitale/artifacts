@@ -719,10 +719,26 @@ export class ArtifactViewer extends LitElement {
   }
 
   protected updated(changed: Map<PropertyKey, unknown>) {
+    this.signalRendered();
     if (changed.has("previewDocument") && changed.get("previewDocument") !== undefined) void this.load();
     // Aperçu : une nouvelle entrée d'essai rejoue l'artefact depuis son état initial.
     else if (this.previewDocument && changed.has("input") && changed.get("input") !== undefined) void this.load();
     if (changed.has("viewId") && this.viewId) this.publishView(this.viewId);
+  }
+
+  /**
+   * Page d'artefact : une fois la vue rendue (ou l'erreur affichée), événement `artifact-rendered` sur window,
+   * une seule fois. main.ts retire alors le rendu serveur de la page (`#static-intro[data-ssr]`).
+   */
+  private renderedSignaled = false;
+  private signalRendered() {
+    if (this.renderedSignaled || this.embedded || this.previewDocument || this.loading) return;
+    if (!this.error && !this.guardErrors.length && !this.scriptsReady) return;
+    this.renderedSignaled = true;
+    const sdui = this.renderRoot.querySelector("sonic-sdui") as (HTMLElement & {updateComplete?: Promise<unknown>}) | null;
+    void Promise.resolve(sdui?.updateComplete).then(() =>
+      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(new Event("artifact-rendered")))),
+    );
   }
 
   /**
