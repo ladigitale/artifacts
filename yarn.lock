@@ -495,10 +495,10 @@
   resolved "https://registry.yarnpkg.com/@sinclair/typebox/-/typebox-0.34.52.tgz#62f8a686e4ab28a8944902e2ad2d648312ef11cb"
   integrity sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==
 
-"@supersoniks/concorde@7.0.1":
-  version "7.0.1"
-  resolved "https://registry.yarnpkg.com/@supersoniks/concorde/-/concorde-7.0.1.tgz#b17d342e2f521e6f2905af5ea687bfa9e4097b20"
-  integrity sha512-pJsaF1B8agCqjhqHvfx6dPytTIPncgy4tnPcg84v+W+OgZ4g2wJc3g4/UpOpDDawozSAHbxqbX8wcytxEDL4wQ==
+"@supersoniks/concorde@7.3.0":
+  version "7.3.0"
+  resolved "https://registry.yarnpkg.com/@supersoniks/concorde/-/concorde-7.3.0.tgz#b1ef9c7114fb9b556533e5552337b6524b0f2bb3"
+  integrity sha512-kp8tA9DJcXVibHV45Cuct/c7kR9YV95Y749/mS0WxdpxrPVoxWbvsO/jvBLLzr0a27kTnI0VpVgQHiY2Hk21iA==
   dependencies:
     "@lit-labs/motion" "^1.0.7"
     "@lit-labs/observers" "^2.0.2"
