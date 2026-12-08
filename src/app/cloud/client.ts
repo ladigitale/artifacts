@@ -6,6 +6,7 @@ import {
   type ArtifactsAccount,
 } from "./account";
 import {loadApiBaseUrl, normalizeApiBase} from "./api-base";
+import {standaloneArtifact, standaloneCollection, standaloneData} from "../standalone";
 
 export type ArtifactSummary = {
   id: string;
@@ -297,6 +298,26 @@ export async function listMyArtifacts(): Promise<ArtifactSummary[]> {
   return data.member ?? [];
 }
 
+/** Assets d'un artefact (membres du jeu de données) : `{name, contentType, sizeBytes, sha256}`. */
+export async function listArtifactAssets(id: string): Promise<{name: string; contentType: string; sizeBytes: number; sha256: string}[]> {
+  const res = await apiFetch<{member?: {name: string; contentType: string; sizeBytes: number; sha256: string}[]}>(
+    `/artifacts/${encodeURIComponent(id)}/assets`,
+  );
+  return res.member ?? [];
+}
+
+/** Octets d'un asset par l'adresse publique (jeton de lien, compte connecté pour un artefact privé). */
+export async function fetchArtifactAssetBlob(slug: string, name: string, linkToken?: string | null): Promise<Blob> {
+  const acc = loadArtifactsAccount();
+  const headers = new Headers();
+  if (acc?.token) headers.set("Authorization", `Bearer ${acc.token}`);
+  const base = acc ? getApiRoot(acc) : `${normalizeApiBase(loadApiBaseUrl())}/api`;
+  const q = linkToken ? `?k=${encodeURIComponent(linkToken)}` : "";
+  const res = await fetch(`${base}/public/artifacts/${encodeURIComponent(slug)}/assets/${encodeURIComponent(name)}${q}`, {headers});
+  if (!res.ok) throw new ApiError(`HTTP ${res.status}`, res.status);
+  return res.blob();
+}
+
 export async function getArtifact(idOrSlug: string): Promise<ArtifactSummary & {document?: Record<string, unknown>}> {
   return apiFetch(`/artifacts/${encodeURIComponent(idOrSlug)}`);
 }
@@ -475,7 +496,11 @@ export async function fetchPublicArtifact(
   // Toujours revalidé auprès de l'API (ETag, 304 sans corps) : une nouvelle version publiée
   // (update_artifact, promote_artifact) se voit dès le chargement suivant, même si le navigateur
   // garde une copie servie avec un `max-age`.
-  return apiFetch<PublicArtifact>(`/public/artifacts/${encodeURIComponent(slug)}${q}`, {cache: "no-cache"});
+  const load = () => apiFetch<PublicArtifact>(`/public/artifacts/${encodeURIComponent(slug)}${q}`, {cache: "no-cache"});
+  // App autonome : l'artefact du fichier, ou sa version en ligne plus récente.
+  const standalone = standaloneData();
+  if (standalone && standalone.slug === slug) return standaloneArtifact(standalone, load);
+  return load();
 }
 
 export async function fetchPublicCollection(
@@ -494,11 +519,16 @@ export async function fetchPublicCollection(
   const q = params.toString() ? `?${params}` : "";
   // Lecture anonyme servie avec `max-age=30` : sans `no-store`, le navigateur rendrait la même
   // copie pendant 30 s, quelle que soit la cadence de relecture.
-  const data = await apiFetch<{member?: unknown[]}>(
-    `/public/artifacts/${encodeURIComponent(slug)}/collections/${encodeURIComponent(collection)}${q}`,
-    {cache: "no-store"},
-  );
-  return data.member ?? [];
+  const load = async () => {
+    const data = await apiFetch<{member?: unknown[]}>(
+      `/public/artifacts/${encodeURIComponent(slug)}/collections/${encodeURIComponent(collection)}${q}`,
+      {cache: "no-store"},
+    );
+    return data.member ?? [];
+  };
+  const standalone = standaloneData();
+  if (standalone && standalone.slug === slug) return standaloneCollection(standalone, collection, load, query?.limit);
+  return load();
 }
 
 /**

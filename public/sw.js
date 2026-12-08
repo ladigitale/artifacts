@@ -64,7 +64,8 @@ function kindOf(request) {
       url.pathname.startsWith("/embed/assets/")
     )
       return "static";
-    if (url.pathname.startsWith("/api/")) return null;
+    // Paquet de l'app autonome (20 Mo, lu seulement à l'export) : jamais en cache.
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/standalone/")) return null;
     return "shell";
   }
   if (CDN_HOSTS.has(url.hostname)) return "cdn";

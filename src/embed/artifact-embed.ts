@@ -87,7 +87,7 @@ function scopeThemeCss(source: string): string {
 
 /** Les @font-face ne s'appliquent pas depuis un shadow root : un <link> dans la page hôte. */
 function ensureFonts(): void {
-  const href = /@import\s+url\(\s*["']?([^"')]+)["']?\s*\)/.exec(fontsCss)?.[1];
+  const href = /@import\s+(?:url\(\s*)?["']?([^"')\s]+)/.exec(fontsCss)?.[1];
   if (!href || document.querySelector("link[data-artifact-embed-fonts]")) return;
   const link = document.createElement("link");
   link.rel = "stylesheet";

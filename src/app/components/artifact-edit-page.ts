@@ -15,6 +15,7 @@ import {getArtifact, patchArtifact} from "../cloud/client";
 import {loadArtifactsAccount} from "../cloud/account";
 import {explainFetchError, loadApiBaseUrl} from "../cloud/api-base";
 import {navigate} from "../navigate";
+import {SonicToast} from "@supersoniks/concorde/toast";
 
 const editStyles = css`
   .layout {
@@ -159,6 +160,8 @@ export class ArtifactEditPage extends LitElement {
   @state() private visibility = "private";
   @state() private linkToken: string | null = null;
   @state() private copied = false;
+  /** Export de l'app autonome en cours : étape affichée dans le bouton. */
+  @state() private exporting = "";
   @state() private saved = false;
   @state() private heading = "";
   @state() private updatedAt = "";
@@ -304,6 +307,56 @@ export class ArtifactEditPage extends LitElement {
                 </ul>
               </details>
             `}
+      </section>
+    `;
+  }
+
+  /** « Télécharger l'app » : un fichier HTML qui ouvre l'artefact sans le site (`standalone-export.ts`). */
+  private async downloadApp() {
+    if (this.exporting) return;
+    this.exporting = "Préparation";
+    try {
+      const {exportStandaloneApp} = await import("../standalone-export");
+      const result = await exportStandaloneApp(this.slug, {
+        linkToken: this.visibility === "link" ? this.linkToken : null,
+        progress: (step) => (this.exporting = step),
+      });
+      const url = URL.createObjectURL(result.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      const mo = (result.size / 1e6).toFixed(1).replace(".", ",");
+      SonicToast.add({
+        text:
+          this.visibility === "private"
+            ? `${result.filename} (${mo} Mo) : version ${result.version}, elle ne se mettra pas à jour tant que l'artefact reste privé.`
+            : `${result.filename} (${mo} Mo) : version ${result.version}, mise à jour au lancement quand il y a du réseau.`,
+        status: "success",
+      });
+    } catch (err) {
+      SonicToast.add({text: `Export impossible : ${err instanceof Error ? err.message : String(err)}`, status: "error"});
+    } finally {
+      this.exporting = "";
+    }
+  }
+
+  private renderStandalone() {
+    return html`
+      <section class="panel panel-pad section" aria-labelledby="standalone-title">
+        <div class="section-head">
+          <h2 id="standalone-title">App autonome</h2>
+          <p class="sub">Un fichier à envoyer : il s’ouvre dans un navigateur, sans le site ni réseau.</p>
+        </div>
+        <div class="actions">
+          <sonic-button type="primary" size="sm" ?disabled=${!!this.exporting} @click=${() => this.downloadApp()}>
+            <sonic-icon slot="prefix" library="custom" name="download" size="sm"></sonic-icon>
+            ${this.exporting ? `${this.exporting}…` : "Télécharger l’app"}
+          </sonic-button>
+        </div>
       </section>
     `;
   }
@@ -456,6 +509,7 @@ export class ArtifactEditPage extends LitElement {
           </form>
 
           ${this.renderEmbed()}
+          ${this.renderStandalone()}
         </div>
       </div>
     `;

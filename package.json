@@ -4,8 +4,9 @@
   "scripts": {
     "generate-routes": "node scripts/run-generate-routes.mjs src/app/routes && node scripts/fix-router-order.mjs",
     "dev": "yarn generate-routes && vite --host --port 3300",
-    "build": "yarn generate-routes && tsc --pretty false && vite build && yarn build:embed",
+    "build": "yarn generate-routes && tsc --pretty false && vite build && yarn build:embed && yarn build:standalone",
     "build:embed": "LIB_NAME=embed vite build",
+    "build:standalone": "node scripts/build-standalone.mjs",
     "preview": "vite preview --port 3300",
     "render": "node scripts/render-artifact.mjs",
     "simulate": "node scripts/simulate-store.mjs",
