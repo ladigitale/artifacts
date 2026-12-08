@@ -11,6 +11,7 @@
     "preview": "vite preview --port 3300",
     "render": "node scripts/render-artifact.mjs",
     "simulate": "node scripts/simulate-store.mjs",
+    "smoke:ssr": "yarn build:ssr && node scripts/smoke-ssr.mjs",
     "smoke": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-atelier.mjs",
     "smoke:sound": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-sound.mjs",
     "smoke:audio": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-audio.mjs",
