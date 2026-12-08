@@ -96,18 +96,23 @@ function prefixEmbedTags(prefix: string) {
 }
 /**
  * Embed : le plugin de préfixe réécrit aussi les chemins d'import
- * (`@supersoniks/concorde/sonic-scope` → `…/afx-scope`) ; on les ramène au fichier réel.
+ * (`@supersoniks/concorde/sonic-scope` → `…/afx-scope`, et les imports relatifs internes à Concorde) ;
+ * on les ramène au fichier réel.
  * En `enforce: "pre"` : sous Vite 8 le résolveur de Concorde passe avant `resolve.alias`
  * et renverrait un chemin `afx-…` qui n'existe pas.
  */
 function restoreEmbedImportPaths(prefix: string) {
-  const rewritten = new RegExp(`^(@supersoniks/concorde/.*)${prefix}-`);
+  const segment = new RegExp(`(^|/)${prefix}-`, "g");
+  /* Imports relatifs internes à Concorde (ex. `sonic-scope.ts` → `./core/…/sonic-scope/sonic-scope`, 7.3+). */
+  const inConcorde = /[\\/]@supersoniks[\\/]concorde[\\/]/;
   return {
     name: "artifacts-embed-import-paths",
     enforce: "pre" as const,
     resolveId(this: {resolve: (id: string, importer?: string, options?: object) => unknown}, source: string, importer?: string) {
-      if (!rewritten.test(source)) return null;
-      return this.resolve(source.replace(rewritten, "$1sonic-"), importer, {skipSelf: true});
+      const target = source.startsWith("@supersoniks/concorde/") || (source.startsWith(".") && inConcorde.test(importer ?? ""));
+      if (!target || !segment.test(source)) return null;
+      segment.lastIndex = 0;
+      return this.resolve(source.replace(segment, "$1sonic-"), importer, {skipSelf: true});
     },
   };
 }
