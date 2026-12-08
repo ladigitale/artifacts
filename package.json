@@ -4,9 +4,10 @@
   "scripts": {
     "generate-routes": "node scripts/run-generate-routes.mjs src/app/routes && node scripts/fix-router-order.mjs",
     "dev": "yarn generate-routes && vite --host --port 3300",
-    "build": "yarn generate-routes && tsc --pretty false && vite build && yarn build:embed && yarn build:standalone",
+    "build": "yarn generate-routes && tsc --pretty false && vite build && yarn build:embed && yarn build:standalone && yarn build:ssr",
     "build:embed": "LIB_NAME=embed vite build",
     "build:standalone": "node scripts/build-standalone.mjs",
+    "build:ssr": "vite build -c vite.ssr.config.mts",
     "preview": "vite preview --port 3300",
     "render": "node scripts/render-artifact.mjs",
     "simulate": "node scripts/simulate-store.mjs",
@@ -42,6 +43,7 @@
     "smoke:class-fields": "VITE_API_BASE_URL=http://localhost:4455 yarn build && node scripts/smoke-class-fields.mjs"
   },
   "devDependencies": {
+    "@lit-labs/ssr": "^4.1.0",
     "@supersoniks/concorde": "7.3.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "autoprefixer": "^10.4.16",
