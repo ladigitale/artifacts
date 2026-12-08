@@ -24,12 +24,15 @@ const loaders = import.meta.glob("/node_modules/@supersoniks/creative-stack/src/
 const CORE = new Set(["interactive"]);
 
 const addonByTag = new Map<string, () => Promise<unknown>>();
+const addonIdByTag = new Map<string, string>();
 for (const [path, manifest] of Object.entries(manifests)) {
   if (!manifest?.id || CORE.has(manifest.id)) continue;
   const load = loaders[path.replace(/manifest\.json$/, "index.ts")];
   if (!load) continue;
   for (const c of manifest.components ?? []) {
-    if (c?.name) addonByTag.set(c.name.toLowerCase(), load);
+    if (!c?.name) continue;
+    addonByTag.set(c.name.toLowerCase(), load);
+    addonIdByTag.set(c.name.toLowerCase(), manifest.id);
   }
 }
 
@@ -70,6 +73,18 @@ function collectTags(value: unknown, out: Set<string>, depth = 0): void {
 
 /** Composants de suivi ML (addon `vision`) qui téléchargent un modèle : ils partagent la même politique de confiance. */
 const ML_TRACKERS = ["sonic-hand-tracker", "sonic-face-tracker", "sonic-pose-tracker", "sonic-object-detector", "sonic-segmenter", "sonic-click-segmenter", "sonic-image-embedder"];
+
+/** Ids des addons dont le document a besoin (export de l'app autonome : modules à embarquer). */
+export function addonIdsFor(doc: unknown): string[] {
+  const tags = new Set<string>();
+  collectTags(doc, tags);
+  const ids = new Set<string>();
+  for (const tag of tags) {
+    const id = addonIdByTag.get(tag);
+    if (id) ids.add(id);
+  }
+  return [...ids].sort();
+}
 
 /** Charge les addons nécessaires au document (et seulement ceux-là). */
 export async function ensureAddonsFor(doc: unknown): Promise<void> {

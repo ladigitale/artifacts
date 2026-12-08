@@ -66,7 +66,7 @@ type ViewDef = {
  * Ajoutées avant `transformDocument` pour que l'embed réécrive aussi leurs tagNames ;
  * une entrée du document du même nom l'emporte.
  */
-function withAgentLibraries(doc: Record<string, unknown>): Record<string, unknown> {
+export function withAgentLibraries(doc: Record<string, unknown>): Record<string, unknown> {
   const views = (doc as {views?: ViewDef[]}).views;
   if (!Array.isArray(views)) return doc;
   return {

@@ -18,6 +18,15 @@ API Tadaaa locale : `ARTIFACTS_PUBLIC_URL=http://localhost:3300` + CORS.
 Voir le monorepo Tadaaa (`apps/api`) pour les endpoints `/api/artifacts` et `/api/public/artifacts`.
 
 
+## App autonome
+
+« Télécharger l’app » (édition d’un artefact) produit un seul fichier HTML : viewer, modules utiles,
+document, collections, assets, icônes et polices. Il s’ouvre dans un navigateur sans le site ni réseau
+(`file://`, pièce jointe, clé USB). Au lancement, avec du réseau, un artefact public (ou partagé par
+lien) prend sa version en ligne si elle est plus récente. Paquet généré par `yarn build:standalone`
+(inclus dans `yarn build`, sortie `dist/standalone/`), assemblage dans `src/app/standalone-export.ts`.
+
+
 ## Sécurité / CSP
 
 Prod Caddy (`deploy/cohost/artifacts.caddy` côté Tadaaa) : CSP stricte, **pas** de `unsafe-eval`.
