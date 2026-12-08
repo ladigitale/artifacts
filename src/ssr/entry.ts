@@ -3,8 +3,9 @@
  * par la page d'artefact (`/api/public/artifacts/{slug}/page` de Tadaaa) avant que le viewer ne la remplace.
  *
  * Même DOM que `<sonic-sdui .props=${view.root}>` du viewer (`sduiToTemplate` de Concorde), avec l'état
- * initial des stores (`data.stores.<id>.initial`) ; rien n'est chargé (ni addons creative-stack, ni
- * sources, ni collections) : canvas, 3D, sons et valeurs calculées par les réducteurs arrivent avec le viewer.
+ * initial des stores (`data.stores.<id>.initial`) et les valeurs des `sonic-jsonata` de la vue (calculées ici,
+ * voir `derivations.ts`) ; rien n'est chargé (ni addons creative-stack, ni sources, ni collections) : canvas,
+ * 3D et sons arrivent avec le viewer. Une vue qui n'afficherait aucun texte ni image n'est pas envoyée.
  * Construit par `yarn build` dans `dist/ssr/ssr.mjs` (autonome, Lit et Lit SSR compris).
  */
 import "@lit-labs/ssr/lib/install-global-dom-shim.js";
@@ -18,6 +19,10 @@ import Format from "@supersoniks/concorde/core/utils/Format";
 import "../app/concorde-elements";
 import {guardDocument} from "../app/sdui-guard";
 import {VIEW_DP} from "../app/dp-namespace";
+import {collectDerivations, runDerivations} from "./derivations";
+import {installServerIf} from "./server-if";
+import {hasVisibleContent} from "./visible";
+export {visibleContent} from "./visible";
 
 /*
  * Le DOM du serveur n'a pas de `style` : des composants l'écrivent pendant le rendu (`sonic-modal` pose
@@ -57,12 +62,14 @@ if (elementProto && !("style" in elementProto)) {
 // Mêmes liaisons que le viewer : pas d'évaluation des formats « |… » / « js|… ».
 (Format as unknown as {js: (v: string) => string}).js = () => "";
 LitElementRenderer.renderOptions.push(concordeSsrRenderOptions);
+installServerIf();
 
 type StoreDef = {initial?: unknown; dataProvider?: string};
 type ViewDef = {id?: string; root?: unknown; a2ui?: unknown};
 type Doc = {data?: {stores?: Record<string, StoreDef>}; views?: ViewDef[]; defaultView?: string};
 
 export type SsrResult = {html: string; view: string} | {skipped: string};
+
 
 function initialState(def: StoreDef): unknown {
   if (typeof def.initial !== "string") return def.initial ?? {};
@@ -86,7 +93,7 @@ export function inert(html: string): string {
     .replace(/(\s)data-bind(?=[\s=/>])/g, "$1data-ssr-bind");
 }
 
-/** HTML de la vue par défaut, ou `{skipped}` (document refusé par le garde-fou, vue A2UI, pas de vue). */
+/** HTML de la vue par défaut, ou `{skipped}` (document refusé par le garde-fou, vue A2UI, pas de vue, rendu vide). */
 export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   if (!doc || typeof doc !== "object") return {skipped: "document"};
   if (guardDocument(doc).length) return {skipped: "guard"};
@@ -100,6 +107,8 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
     PublisherManager.get(def.dataProvider || id).set(initialState(def));
   }
   PublisherManager.get(VIEW_DP).set({view: view.id ?? ""});
+  await runDerivations(collectDerivations(view.root));
   const html = await collectResult(render(sduiToTemplate(view.root as never, {profile: "safe"})));
+  if (!hasVisibleContent(html)) return {skipped: "empty"};
   return {html: inert(html), view: view.id ?? ""};
 }
