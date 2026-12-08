@@ -19,6 +19,41 @@ import "../app/concorde-elements";
 import {guardDocument} from "../app/sdui-guard";
 import {VIEW_DP} from "../app/dp-namespace";
 
+/*
+ * Le DOM du serveur n'a pas de `style` : des composants l'écrivent pendant le rendu (`sonic-modal` pose
+ * `--sc-_z-index` dans willUpdate), ce qui fait échouer toute la page. Objet neutre par élément : ses
+ * valeurs sont perdues côté serveur, le viewer les pose de nouveau.
+ */
+const elementProto = (globalThis as {HTMLElement?: {prototype: object}}).HTMLElement?.prototype;
+if (elementProto && !("style" in elementProto)) {
+  const styles = new WeakMap<object, CSSStyleDeclaration>();
+  const neutral = (): CSSStyleDeclaration => {
+    const values = new Map<string, string>();
+    const api = {
+      setProperty: (name: string, value: string | null) => void values.set(name, value ?? ""),
+      removeProperty: (name: string) => {
+        const old = values.get(name) ?? "";
+        values.delete(name);
+        return old;
+      },
+      getPropertyValue: (name: string) => values.get(name) ?? "",
+      cssText: "",
+    };
+    return new Proxy(api, {
+      get: (target, key) => (key in target ? target[key as keyof typeof target] : ""),
+      set: () => true,
+    }) as unknown as CSSStyleDeclaration;
+  };
+  Object.defineProperty(elementProto, "style", {
+    configurable: true,
+    get(this: object) {
+      let style = styles.get(this);
+      if (!style) styles.set(this, (style = neutral()));
+      return style;
+    },
+  });
+}
+
 // Mêmes liaisons que le viewer : pas d'évaluation des formats « |… » / « js|… ».
 (Format as unknown as {js: (v: string) => string}).js = () => "";
 LitElementRenderer.renderOptions.push(concordeSsrRenderOptions);
