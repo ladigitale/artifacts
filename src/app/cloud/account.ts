@@ -1,4 +1,5 @@
 import {isEmbedContext} from "./api-base";
+import {clearOfflineData} from "../offline";
 
 export type ArtifactsAccount = {
   apiBaseUrl: string;
@@ -33,6 +34,7 @@ export function saveArtifactsAccount(account: ArtifactsAccount): void {
 
 export function clearArtifactsAccount(): void {
   localStorage.removeItem(STORAGE_KEY);
+  clearOfflineData();
 }
 
 export function getApiRoot(account: ArtifactsAccount): string {
