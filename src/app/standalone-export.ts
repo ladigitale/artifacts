@@ -210,7 +210,8 @@ async function embedAssets(
   collections: Record<string, unknown[]>,
   api: string,
   linkToken: string | null | undefined,
-  progress: ExportProgress
+  progress: ExportProgress,
+  assetNames?: string[]
 ): Promise<{
   doc: Record<string, unknown>;
   collections: Record<string, unknown[]>;
@@ -224,12 +225,14 @@ async function embedAssets(
     if (name) names.add(name);
     else if (MEDIA_EXT.test(m[0])) external.add(m[0]);
   }
-  try {
-    for (const a of await listArtifactAssets(artifact.id))
-      if (a.sizeBytes <= MAX_ASSET_BYTES) names.add(a.name);
-  } catch {
-    /* pas membre (ou API ancienne) : les assets cités par le document suffisent */
-  }
+  if (assetNames) for (const name of assetNames) names.add(name);
+  else
+    try {
+      for (const a of await listArtifactAssets(artifact.id))
+        if (a.sizeBytes <= MAX_ASSET_BYTES) names.add(a.name);
+    } catch {
+      /* pas membre (ou API ancienne) : les assets cités par le document suffisent */
+    }
   const assets: EmbeddedAssets = {};
   if (names.size || external.size)
     progress(`Assets (${names.size + external.size})`);
@@ -491,6 +494,8 @@ export async function exportStandaloneApp(
     linkToken?: string | null;
     theme?: string;
     progress?: ExportProgress;
+    /** Assets à embarquer (export côté serveur, sans compte) ; sinon la liste du compte connecté. */
+    assetNames?: string[];
   } = {}
 ): Promise<ExportResult> {
   const progress = opts.progress ?? (() => undefined);
@@ -534,7 +539,7 @@ export async function exportStandaloneApp(
   }
 
   const [embedded, icons, fonts] = await Promise.all([
-    embedAssets(artifact, collections, api, opts.linkToken, progress),
+    embedAssets(artifact, collections, api, opts.linkToken, progress, opts.assetNames),
     collectIcons(doc, progress),
     inlineFonts(doc, progress),
   ]);
