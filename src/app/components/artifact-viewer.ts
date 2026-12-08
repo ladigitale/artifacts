@@ -1,3 +1,4 @@
+import {documentUrls, warmOfflineCache} from "../offline";
 import {applyAppIdentity, clearAppIdentity, setLoadingPageColor} from "../app-identity";
 import {applyPageColors, documentPageColors, rememberedPageColor, type PageColors} from "../page-color";
 import "@supersoniks/concorde/button";
@@ -826,6 +827,10 @@ export class ArtifactViewer extends LitElement {
       this.showPageColors(documentPageColors(this.data.document, this.viewId) ?? (this.slug ? rememberedPageColor(this.slug) : null));
       // Page d'artefact (ni aperçu ni intégration) : titre, icônes et manifeste propres, installable.
       if (!this.previewDocument && !this.embedded) applyAppIdentity(this.slug, String(fetched.title ?? ""), this.rawDocument, this.linkToken(), {description: fetched.description, version: fetched.version});
+      // Hors ligne : assets du document et libs mis en cache dès maintenant, vues pas encore ouvertes comprises.
+      if (!this.previewDocument && !this.embedded) {
+        warmOfflineCache(documentUrls(fetched.document, (fetched.scriptAssets ?? []).flatMap((a) => [a.src, ...(a.css ?? [])])));
+      }
       this.syncViewFromHash();
       this.watchView();
       if (this.viewId) this.publishView(this.viewId);

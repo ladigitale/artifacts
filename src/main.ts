@@ -10,7 +10,10 @@ applyTheme(loadStoredThemeId());
 
 import "./app-router-host";
 import {registerWebMcpTools} from "./app/webmcp";
+import {registerOfflineWorker} from "./app/offline";
 
 // Bloc statique lisible sans JS (index.html) : l'app prend le relais.
 document.getElementById("static-intro")?.remove();
 registerWebMcpTools();
+// Pages d'artefact déjà ouvertes consultables hors ligne (service worker).
+registerOfflineWorker();
