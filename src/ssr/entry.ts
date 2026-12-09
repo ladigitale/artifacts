@@ -5,7 +5,9 @@
  * Même DOM que `<sonic-sdui .props=${view.root}>` du viewer (`sduiToTemplate` de Concorde), avec l'état
  * initial des stores (`data.stores.<id>.initial`) et les valeurs des `sonic-jsonata` de la vue (calculées ici,
  * voir `derivations.ts`) ; rien n'est chargé (ni addons creative-stack, ni sources, ni collections) : canvas,
- * 3D et sons arrivent avec le viewer ; les icônes sont téléchargées et placées en ligne (`icons.ts`). Une vue qui n'afficherait aucun texte ni image n'est pas envoyée.
+ * 3D et sons arrivent avec le viewer ; les icônes sont téléchargées et placées en ligne (`icons.ts`). Une vue qui n'afficherait aucun texte ni image n'est pas envoyée,
+ * ni (sauf `page.ssr: true`) une vue où une scène dessinée dans le navigateur remplit l'écran (`stageIn`) : la page
+ * garde alors le chargement du viewer. `page.ssr: false` désactive le rendu serveur.
  * Construit par `yarn build` dans `dist/ssr/ssr.mjs` (autonome, Lit et Lit SSR compris).
  */
 import "@lit-labs/ssr/lib/install-global-dom-shim.js";
@@ -23,8 +25,8 @@ import {collectDerivations, runDerivations} from "./derivations";
 import {installServerIf} from "./server-if";
 import {installServerIcons, loadIcons, pendingIcons} from "./icons";
 import {resolveDataBindings} from "./data-bind";
-import {hasVisibleContent} from "./visible";
-export {visibleContent} from "./visible";
+import {hasVisibleContent, stageIn} from "./visible";
+export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
 
 /*
@@ -70,7 +72,7 @@ installServerIcons();
 
 type StoreDef = {initial?: unknown; dataProvider?: string};
 type ViewDef = {id?: string; root?: unknown; a2ui?: unknown};
-type Doc = {data?: {stores?: Record<string, StoreDef>}; views?: ViewDef[]; defaultView?: string};
+type Doc = {data?: {stores?: Record<string, StoreDef>}; views?: ViewDef[]; defaultView?: string; page?: {ssr?: unknown; padding?: unknown}};
 
 export type SsrResult = {html: string; view: string} | {skipped: string};
 
@@ -97,13 +99,15 @@ export function inert(html: string): string {
     .replace(/(\s)data-bind(?=[\s=/>])/g, "$1data-ssr-bind");
 }
 
-/** HTML de la vue par défaut, ou `{skipped}` (document refusé par le garde-fou, vue A2UI, pas de vue, rendu vide). */
+/** HTML de la vue par défaut, ou `{skipped}` (garde-fou, vue A2UI, pas de vue, `page.ssr: false`, scène, rendu vide). */
 export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   if (!doc || typeof doc !== "object") return {skipped: "document"};
   if (guardDocument(doc).length) return {skipped: "guard"};
   const views = Array.isArray(doc.views) ? doc.views : [];
   const view = views.find((v) => v?.id === doc.defaultView) ?? views[0];
   if (!view || Array.isArray(view.a2ui) || !view.root || typeof view.root !== "object") return {skipped: "view"};
+
+  if (doc.page?.ssr === false) return {skipped: "page"};
 
   resetConcordeServerState();
   for (const [id, def] of Object.entries(doc.data?.stores ?? {})) {
@@ -115,6 +119,9 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   resolveDataBindings(view.root);
   const draw = () => collectResult(render(sduiToTemplate(view.root as never, {profile: "safe"})));
   let html = await draw();
+  // Rendu serveur ou chargement du viewer : `page.ssr` du document, sinon pas de rendu serveur pour une vue
+  // dont une scène dessinée dans le navigateur (canvas, 3D, carte, vidéo, Markdown…) remplit l'écran.
+  if (doc.page?.ssr !== true && stageIn(html, String(doc.page?.padding ?? "normal"))) return {skipped: "stage"};
   // Icônes relevées au premier rendu : chargées, puis placées en ligne par un second rendu.
   if (pendingIcons() && (await loadIcons())) html = await draw();
   if (!hasVisibleContent(html)) return {skipped: "empty"};
