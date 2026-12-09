@@ -5,7 +5,7 @@
  * Même DOM que `<sonic-sdui .props=${view.root}>` du viewer (`sduiToTemplate` de Concorde), avec l'état
  * initial des stores (`data.stores.<id>.initial`) et les valeurs des `sonic-jsonata` de la vue (calculées ici,
  * voir `derivations.ts`) ; rien n'est chargé (ni addons creative-stack, ni sources, ni collections) : canvas,
- * 3D et sons arrivent avec le viewer. Une vue qui n'afficherait aucun texte ni image n'est pas envoyée.
+ * 3D et sons arrivent avec le viewer ; les icônes sont téléchargées et placées en ligne (`icons.ts`). Une vue qui n'afficherait aucun texte ni image n'est pas envoyée.
  * Construit par `yarn build` dans `dist/ssr/ssr.mjs` (autonome, Lit et Lit SSR compris).
  */
 import "@lit-labs/ssr/lib/install-global-dom-shim.js";
@@ -21,8 +21,10 @@ import {guardDocument} from "../app/sdui-guard";
 import {VIEW_DP} from "../app/dp-namespace";
 import {collectDerivations, runDerivations} from "./derivations";
 import {installServerIf} from "./server-if";
+import {installServerIcons, loadIcons, pendingIcons} from "./icons";
 import {hasVisibleContent} from "./visible";
 export {visibleContent} from "./visible";
+export {iconUrl, safeSvg} from "./icons";
 
 /*
  * Le DOM du serveur n'a pas de `style` : des composants l'écrivent pendant le rendu (`sonic-modal` pose
@@ -63,6 +65,7 @@ if (elementProto && !("style" in elementProto)) {
 (Format as unknown as {js: (v: string) => string}).js = () => "";
 LitElementRenderer.renderOptions.push(concordeSsrRenderOptions);
 installServerIf();
+installServerIcons();
 
 type StoreDef = {initial?: unknown; dataProvider?: string};
 type ViewDef = {id?: string; root?: unknown; a2ui?: unknown};
@@ -108,7 +111,10 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   }
   PublisherManager.get(VIEW_DP).set({view: view.id ?? ""});
   await runDerivations(collectDerivations(view.root));
-  const html = await collectResult(render(sduiToTemplate(view.root as never, {profile: "safe"})));
+  const draw = () => collectResult(render(sduiToTemplate(view.root as never, {profile: "safe"})));
+  let html = await draw();
+  // Icônes relevées au premier rendu : chargées, puis placées en ligne par un second rendu.
+  if (pendingIcons() && (await loadIcons())) html = await draw();
   if (!hasVisibleContent(html)) return {skipped: "empty"};
   return {html: inert(html), view: view.id ?? ""};
 }
