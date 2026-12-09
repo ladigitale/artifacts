@@ -48,6 +48,34 @@ check("expression invalide ignorée", /Titre/.test(text(broken.html ?? "")), JSO
 const empty = await renderArtifact(doc([{tagName: "div", attributes: {style: "position:absolute;inset:0"}, nodes: [{tagName: "canvas"}]}]));
 check("vue vide non envoyée", empty.skipped === "empty", JSON.stringify(empty).slice(0, 200));
 
+// data-bind (DataProvider de l'ancêtre) et sonic-states (template de l'état courant).
+const bound = await renderArtifact(
+  doc(
+    [
+      {
+        tagName: "div",
+        attributes: {dataProvider: "ui"},
+        nodes: [
+          {tagName: "a", attributes: {"data-bind": "", "::title": "$titre"}, textContent: "lien"},
+          {tagName: "p", attributes: {"data-bind": "", "::text-content": "$titre"}},
+          {
+            tagName: "sonic-states",
+            attributes: {"data-path": "mode"},
+            nodes: [
+              {tagName: "template", attributes: {"data-value": "^a$"}, nodes: [{tagName: "p", textContent: "Mode A"}]},
+              {tagName: "template", attributes: {"data-value": "^b$"}, nodes: [{tagName: "p", textContent: "Mode B"}]},
+            ],
+          },
+        ],
+      },
+    ],
+    {ui: {initial: {titre: "Bonjour", mode: "b"}}},
+  ),
+);
+const boundText = text(bound.html ?? "");
+check("data-bind : texte lié", /Bonjour/.test(boundText) && /title="Bonjour"/.test(bound.html ?? ""), boundText.slice(0, 200));
+check("sonic-states : état courant seul", /Mode B/.test(boundText) && !/Mode A/.test(boundText), boundText.slice(0, 200));
+
 // Icônes : adresses (bibliothèque du viewer par défaut) et filtre des SVG placés en ligne (hors réseau).
 const icon = (o) => iconUrl({prefix: "", customIconLibraryPath: null, customIconDefaultPrefix: null, ...o});
 check("icône du viewer", /iconoir@7\.10\.1\/icons\/regular\/plus\.svg$/.test(icon({name: "plus", library: "custom"}) ?? ""));
