@@ -22,6 +22,7 @@ import {VIEW_DP} from "../app/dp-namespace";
 import {collectDerivations, runDerivations} from "./derivations";
 import {installServerIf} from "./server-if";
 import {installServerIcons, loadIcons, pendingIcons} from "./icons";
+import {resolveDataBindings} from "./data-bind";
 import {hasVisibleContent} from "./visible";
 export {visibleContent} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
@@ -111,6 +112,7 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   }
   PublisherManager.get(VIEW_DP).set({view: view.id ?? ""});
   await runDerivations(collectDerivations(view.root));
+  resolveDataBindings(view.root);
   const draw = () => collectResult(render(sduiToTemplate(view.root as never, {profile: "safe"})));
   let html = await draw();
   // Icônes relevées au premier rendu : chargées, puis placées en ligne par un second rendu.
