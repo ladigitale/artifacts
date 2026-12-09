@@ -5,7 +5,7 @@
 import {pathToFileURL} from "node:url";
 import path from "node:path";
 
-const {renderArtifact, visibleContent} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
+const {renderArtifact, visibleContent, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
 let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : " " + detail}`);
@@ -47,5 +47,16 @@ check("expression invalide ignorée", /Titre/.test(text(broken.html ?? "")), JSO
 // Vue sans texte ni image (jeu en canvas) : pas de HTML.
 const empty = await renderArtifact(doc([{tagName: "div", attributes: {style: "position:absolute;inset:0"}, nodes: [{tagName: "canvas"}]}]));
 check("vue vide non envoyée", empty.skipped === "empty", JSON.stringify(empty).slice(0, 200));
+
+// Icônes : adresses (bibliothèque du viewer par défaut) et filtre des SVG placés en ligne (hors réseau).
+const icon = (o) => iconUrl({prefix: "", customIconLibraryPath: null, customIconDefaultPrefix: null, ...o});
+check("icône du viewer", /iconoir@7\.10\.1\/icons\/regular\/plus\.svg$/.test(icon({name: "plus", library: "custom"}) ?? ""));
+check("icône iconoir lue sur jsDelivr", /^https:\/\/cdn\.jsdelivr\.net\/npm\/iconoir@5\.1\.4\/icons\/trash\.svg$/.test(icon({name: "trash", library: "iconoir"}) ?? ""));
+check("nom lié ou invalide ignoré", icon({name: "$x", library: "iconoir"}) === null && icon({name: "../a", library: "iconoir"}) === null);
+check("SVG accepté", safeSvg('<svg xmlns="http://www.w3.org/2000/svg"><path d="M1 1"/></svg>').startsWith("<svg"));
+check(
+  "SVG dangereux refusé",
+  ["<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<svg><a href="https://x">a</a></svg>', "<html></html>"].every((t) => safeSvg(t) === ""),
+);
 
 process.exit(failed ? 1 : 0);
