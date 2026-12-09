@@ -48,6 +48,29 @@ check("expression invalide ignorée", /Titre/.test(text(broken.html ?? "")), JSO
 const empty = await renderArtifact(doc([{tagName: "div", attributes: {style: "position:absolute;inset:0"}, nodes: [{tagName: "canvas"}]}]));
 check("vue vide non envoyée", empty.skipped === "empty", JSON.stringify(empty).slice(0, 200));
 
+// Scène dessinée dans le navigateur : chargement du viewer, sauf `page.ssr: true` ; scène masquée : rendu serveur.
+const sceneNodes = [{tagName: "h1", textContent: "Jeu"}, {tagName: "sonic-shader", attributes: {style: "position:absolute;inset:0", image: "void mainImage(out vec4 o,in vec2 f){o=vec4(1);}"}}];
+const scene = await renderArtifact(doc(sceneNodes));
+check("scène : chargement du viewer", scene.skipped === "stage", JSON.stringify(scene).slice(0, 120));
+const forcedScene = await renderArtifact({...doc(sceneNodes), page: {ssr: true}});
+check("scène + page.ssr: true : rendu serveur", /Jeu/.test(text(forcedScene.html ?? "")));
+const off = await renderArtifact({...doc([{tagName: "h1", textContent: "Titre"}]), page: {ssr: false}});
+check("page.ssr: false : pas de rendu", off.skipped === "page");
+const hiddenScene = await renderArtifact(
+  doc(
+    [
+      {tagName: "h1", textContent: "Outil"},
+      {tagName: "sonic-if", attributes: {dataProvider: "ui", key: "apercu", truthy: ""}, nodes: sceneNodes.slice(1)},
+    ],
+    {ui: {initial: {apercu: false}}},
+  ),
+);
+const block = await renderArtifact({...doc([{tagName: "h1", textContent: "Carte"}, {tagName: "sonic-map", attributes: {style: "display:block;width:100%;height:100%"}}]), page: {padding: "compact"}});
+check("scène dans une page à marge : rendu serveur", /Carte/.test(text(block.html ?? "")), JSON.stringify(block).slice(0, 120));
+const fullPage = await renderArtifact({...doc([{tagName: "h1", textContent: "Jeu"}, {tagName: "sonic-3d", attributes: {style: "display:block;width:100%;height:100%"}}]), page: {padding: "none"}});
+check("scène 100 % sans marge : chargement", fullPage.skipped === "stage");
+check("scène masquée : rendu serveur", /Outil/.test(text(hiddenScene.html ?? "")), JSON.stringify(hiddenScene).slice(0, 120));
+
 // data-bind (DataProvider de l'ancêtre) et sonic-states (template de l'état courant).
 const bound = await renderArtifact(
   doc(
