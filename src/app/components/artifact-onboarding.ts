@@ -460,6 +460,11 @@ export class ArtifactOnboarding extends LitElement {
     }
   }
 
+  protected firstUpdated(): void {
+    // Rendu serveur de la page (`data-ssr="app"`, main.ts) : la page est là, il peut laisser la place.
+    window.dispatchEvent(new Event("app-ready"));
+  }
+
   disconnectedCallback(): void {
     clearInterval(this.timer);
     super.disconnectedCallback();
