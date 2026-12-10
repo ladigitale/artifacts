@@ -22,6 +22,8 @@ export default defineConfig(
       ssr: {noExternal: true, target: "node"},
       resolve: {
         alias: [
+          // Accueil (src/ssr/home.ts) : les scènes embarquées de `artifact-landing` restent des cadres vides.
+          {find: /^\.\/artifact-viewer$/, replacement: path.resolve(import.meta.dirname, "src/ssr/viewer-stub.ts")},
           {find: /^jsonata$/, replacement: "@supersoniks/creative-stack/jsonata"},
           // Hook d'import CSS de Node (test par un import data:) : Rolldown ne sait pas l'empaqueter, inutile ici.
           {find: "@lit-labs/ssr-dom-shim/register-css-hook.js", replacement: path.resolve(import.meta.dirname, "src/ssr/no-css-hook.ts")},

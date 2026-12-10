@@ -26,6 +26,8 @@ import {installServerIf} from "./server-if";
 import {installServerIcons, loadIcons, pendingIcons} from "./icons";
 import {resolveDataBindings} from "./data-bind";
 import {hasVisibleContent, stageIn} from "./visible";
+import {renderLanding, type HomeInput} from "./home";
+import {ART_FONTS_HREF, ART_FONTS_ID} from "../app/css/art";
 export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
 
@@ -126,4 +128,13 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   if (pendingIcons() && (await loadIcons())) html = await draw();
   if (!hasVisibleContent(html)) return {skipped: "empty"};
   return {html: inert(html), view: view.id ?? ""};
+}
+
+/** HTML de l'accueil (`/`) avec la sélection de la vitrine (voir `home.ts`), ou `{skipped}` s'il est vide. */
+export async function renderHome(input: HomeInput): Promise<{html: string; head: string} | {skipped: string}> {
+  resetConcordeServerState();
+  const html = await renderLanding(input ?? {});
+  if (!hasVisibleContent(html)) return {skipped: "empty"};
+  // Polices de l'accueil dès la première image (`ensureArtFonts` du viewer les trouve déjà là).
+  return {html: inert(html), head: `<link id="${ART_FONTS_ID}" rel="stylesheet" href="${ART_FONTS_HREF.replace(/&/g, "&amp;")}" />`};
 }
