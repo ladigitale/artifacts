@@ -171,6 +171,8 @@ check(
   multi.head,
 );
 check("une vue seule : pas de barre", !/artifact-nav/.test(fromTransforms.html ?? "") && /artifact-sdui/.test(fromTransforms.html ?? ""));
+const dup = await renderArtifact({...doc([{tagName: "p", attributes: {style: "font-family:'Instrument Serif'"}, textContent: "Titre"}]), fonts: ["Instrument Serif:ital@0;1"]});
+check("polices : une famille de `fonts` n'est pas redemandée par la feuille du thème", /artifact-doc-fonts/.test(dup.head ?? "") && !/artifact-theme-fonts/.test(dup.head ?? ""), dup.head);
 check("polices aussi sans rendu (scène)", (await renderArtifact({...doc([{tagName: "sonic-paint", attributes: {style: "position:absolute;inset:0"}}]), fonts: ["Newsreader"]})).head?.includes("Newsreader") === true);
 // Palette de page : un conteneur de page sombre sans jetons reçoit des jetons de zone (texte et composants lisibles).
 const wrap = (style, extra = []) => doc([{tagName: "div", attributes: {style}, nodes: [{tagName: "p", textContent: "Bonjour"}]}, ...extra]);

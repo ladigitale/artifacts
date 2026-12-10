@@ -96,7 +96,14 @@ export function themeFamiliesIn(doc: unknown): string[] {
   } catch {
     return [];
   }
-  return THEME_SPECS.filter(([name]) => text.includes(name)).map(([, spec]) => spec);
+  // Une famille déjà chargée par `fonts` n'est pas redemandée : deux feuilles déclareraient la même famille deux
+  // fois (faces en double, la seconde jamais chargée).
+  const own = new Set(
+    (Array.isArray((doc as {fonts?: unknown}).fonts) ? ((doc as {fonts: unknown[]}).fonts) : [])
+      .filter((f): f is string => typeof f === "string")
+      .map((f) => f.split(":")[0].trim().toLowerCase()),
+  );
+  return THEME_SPECS.filter(([name]) => text.includes(name) && !own.has(name.toLowerCase())).map(([, spec]) => spec);
 }
 
 /** URL Google Fonts des familles de thème nommées dans le document, ou null. Partagée avec le serveur. */
