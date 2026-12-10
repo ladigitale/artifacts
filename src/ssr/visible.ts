@@ -128,6 +128,11 @@ export function fillsScreen(stage: Stage, padding: string): boolean {
   if (decl(s, "opacity") === "0" || /^[0-2](\.\d+)?px$/.test(decl(s, "width")) || /^[0-2](\.\d+)?px$/.test(decl(s, "height"))) return false;
   if (decl(s, "display") === "none" || decl(s, "visibility") === "hidden") return false;
   if (/^(absolute|fixed)$/.test(decl(s, "position")) && /^0(px)?$/.test(decl(s, "inset"))) return true;
+  // Rendu à résolution réduite puis agrandi (`width:60%;height:60%;transform:scale(1.6667)`, coin en haut à gauche) :
+  // la scène couvre son cadre comme à 100 %.
+  const scale = /^scale\(\s*([\d.]+)\s*\)$/.exec(decl(s, "transform"))?.[1];
+  const pct = (v: string) => (/^[\d.]+%$/.test(v) ? parseFloat(v) : NaN);
+  if (/^(absolute|fixed)$/.test(decl(s, "position")) && scale && pct(decl(s, "width")) * parseFloat(scale) >= 99 && pct(decl(s, "height")) * parseFloat(scale) >= 99) return true;
   return padding === "none" && decl(s, "width") === "100%" && decl(s, "height") === "100%";
 }
 
