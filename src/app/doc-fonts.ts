@@ -10,19 +10,35 @@ const MAX_FONTS = 4;
 const FONT_SPEC =
   /^[A-Z][A-Za-z0-9]*( [A-Z0-9][A-Za-z0-9]*){0,4}(:(ital,)?wght@[0-9;,]{1,40}|:ital@[01;,]{1,10})?$/;
 
-export function applyDocFonts(fonts: unknown): void {
-  document.getElementById(LINK_ID)?.remove();
-  if (!Array.isArray(fonts)) return;
+/** URL Google Fonts des `fonts` du document (familles valides, 4 au plus), ou null. Partagée avec le serveur. */
+export function docFontsHref(fonts: unknown): string | null {
+  if (!Array.isArray(fonts)) return null;
   const families = fonts
     .filter((f): f is string => typeof f === "string" && f.length <= 80 && FONT_SPEC.test(f))
     .slice(0, MAX_FONTS);
-  if (!families.length) return;
+  if (!families.length) return null;
   const query = families.map((f) => `family=${f.replace(/ /g, "+")}`).join("&");
+  return `https://fonts.googleapis.com/css2?${query}&display=swap`;
+}
+
+/**
+ * Feuille de polices dans <head> sous `id`. Déjà là avec la même URL (posée par la page du serveur, `fontHead`) :
+ * gardée telle quelle, sans retrait ni rechargement qui ferait revenir un instant la police de repli.
+ */
+function placeFontLink(id: string, href: string | null): void {
+  const existing = document.getElementById(id);
+  if (href && existing instanceof HTMLLinkElement && existing.href === new URL(href).href) return;
+  existing?.remove();
+  if (!href) return;
   const link = document.createElement("link");
-  link.id = LINK_ID;
+  link.id = id;
   link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?${query}&display=swap`;
+  link.href = href;
   document.head.appendChild(link);
+}
+
+export function applyDocFonts(fonts: unknown): void {
+  placeFontLink(LINK_ID, docFontsHref(fonts));
 }
 
 /**
@@ -83,13 +99,43 @@ export function themeFamiliesIn(doc: unknown): string[] {
   return THEME_SPECS.filter(([name]) => text.includes(name)).map(([, spec]) => spec);
 }
 
-export function applyThemeFamilies(doc: unknown): void {
-  document.getElementById(THEME_LINK_ID)?.remove();
+/** URL Google Fonts des familles de thème nommées dans le document, ou null. Partagée avec le serveur. */
+export function themeFamiliesHref(doc: unknown): string | null {
   const specs = themeFamiliesIn(doc);
-  if (!specs.length) return;
-  const link = document.createElement("link");
-  link.id = THEME_LINK_ID;
-  link.rel = "stylesheet";
-  link.href = `https://fonts.googleapis.com/css2?${specs.map((s) => `family=${s}`).join("&")}&display=swap`;
-  document.head.appendChild(link);
+  return specs.length ? `https://fonts.googleapis.com/css2?${specs.map((s) => `family=${s}`).join("&")}&display=swap` : null;
+}
+
+export function applyThemeFamilies(doc: unknown): void {
+  placeFontLink(THEME_LINK_ID, themeFamiliesHref(doc));
+}
+
+/** URL des `fontFiles` valides du document (mêmes règles qu'`applyDocFontFiles`). */
+export function docFontFileUrls(files: unknown): string[] {
+  if (!Array.isArray(files)) return [];
+  return files
+    .slice(0, MAX_FONT_FILES)
+    .filter((f): f is Record<string, unknown> => !!f && typeof f === "object")
+    .filter((f) => typeof f.family === "string" && FAMILY_SPEC.test(f.family) && typeof f.src === "string" && SAFE_URL.test(f.src))
+    .map((f) => f.src as string);
+}
+
+const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+/**
+ * Balises <head> des polices du document pour la page servie (rendu serveur) : feuilles Google Fonts sous les
+ * mêmes `id` que le viewer (qui les garde, `placeFontLink`) et préchargement des `fontFiles`. Les polices
+ * arrivent avec la première image au lieu d'après le JavaScript : plus de saut de typographie.
+ */
+export function fontHead(doc: unknown): string {
+  const d = doc && typeof doc === "object" ? (doc as {fonts?: unknown; fontFiles?: unknown}) : {};
+  const sheets = [
+    [LINK_ID, docFontsHref(d.fonts)],
+    [THEME_LINK_ID, themeFamiliesHref(doc)],
+  ].filter((x): x is [string, string] => !!x[1]);
+  const files = docFontFileUrls(d.fontFiles);
+  const tags: string[] = [];
+  if (sheets.length) tags.push('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />');
+  for (const [id, href] of sheets) tags.push(`<link id="${id}" rel="stylesheet" href="${attr(href)}" />`);
+  for (const src of files) tags.push(`<link rel="preload" as="font" type="font/woff2" href="${attr(src)}" crossorigin />`);
+  return tags.join("\n");
 }

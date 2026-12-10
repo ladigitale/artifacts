@@ -142,6 +142,34 @@ const fromTransforms = await renderArtifact({
   data: {transforms: {t0: {jsonata: '{"titre": "Tension de commande"}'}}},
 });
 check("transforms du document évaluées", /Tension de commande/.test(text(fromTransforms.html ?? "")), JSON.stringify(fromTransforms).slice(0, 200));
+// Cadre du viewer (barre des vues, marges) et polices du document dans <head> : rien ne saute au passage au viewer.
+const multi = await renderArtifact({
+  ...doc([{tagName: "h1", textContent: "Accueil"}]),
+  views: [
+    {id: "main", title: "Accueil", root: {nodes: [{tagName: "h1", textContent: "Accueil"}]}},
+    {id: "deux", title: "Suite", root: {nodes: []}},
+    {id: "cachee", title: "Cachée", hidden: true, root: {nodes: []}},
+  ],
+  fonts: ["Newsreader:ital,wght@0,400;1,400", "pas une police <x>"],
+  fontFiles: [{family: "Maison", src: "https://exemple.fr/m.woff2"}, {family: "Mal", src: "javascript:x"}],
+});
+const tabs = multi.html ?? "";
+check(
+  "cadre du viewer : onglets, vue active, marges",
+  /^<div class="artifact-bare[^"]*"><!--[^>]*--><nav class="artifact-nav/.test(tabs) &&
+    (tabs.match(/<ssr-sonic-menu-item\s[^>]*value=[^>]*>/g) ?? []).map((t) => `${/value="(\w+)"/.exec(t)?.[1]}:${/\sactive[\s>=]/.test(t)}:${/variant="ghost"/.test(t)}`).join() === "main:true:true,deux:false:true" &&
+    /class="artifact-sdui flex-1 min-h-\[12rem\] p-3 sm:p-4"/.test(tabs),
+  tabs.slice(0, 300),
+);
+check(
+  "polices du document dans <head>",
+  /id="artifact-doc-fonts" rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2\?family=Newsreader:ital,wght@0,400;1,400&amp;display=swap"/.test(multi.head ?? "") &&
+    /rel="preload" as="font" type="font\/woff2" href="https:\/\/exemple\.fr\/m\.woff2"/.test(multi.head ?? "") &&
+    !/<x>|javascript:/.test(multi.head ?? ""),
+  multi.head,
+);
+check("une vue seule : pas de barre", !/artifact-nav/.test(fromTransforms.html ?? "") && /artifact-sdui/.test(fromTransforms.html ?? ""));
+check("polices aussi sans rendu (scène)", (await renderArtifact({...doc([{tagName: "sonic-paint", attributes: {style: "position:absolute;inset:0"}}]), fonts: ["Newsreader"]})).head?.includes("Newsreader") === true);
 const loader = await renderLoader();
 check("attente : <artifact-loader> inerte", /^(?:<!--[^>]*-->)?<ssr-artifact-loader><template shadowroot/.test(loader.html) && /role="status"/.test(loader.html));
 const homeDefault = await renderHome({records: []});

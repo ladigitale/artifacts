@@ -31,6 +31,8 @@ import {hasVisibleContent, stageIn} from "./visible";
 import type {HomeInput} from "./home";
 import {renderAppPage, type AppInput} from "./app";
 import "../app/components/artifact-loader";
+import {fontHead} from "../app/doc-fonts";
+import {pageFrame, paddingClass} from "../app/page-frame";
 export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
 
@@ -76,10 +78,11 @@ installServerIf();
 installServerIcons();
 
 type StoreDef = {initial?: unknown; dataProvider?: string};
-type ViewDef = {id?: string; root?: unknown; a2ui?: unknown};
+type ViewDef = {id?: string; title?: unknown; hidden?: unknown; root?: unknown; a2ui?: unknown};
 type Doc = {data?: {stores?: Record<string, StoreDef>; transforms?: TransformMap}; views?: ViewDef[]; defaultView?: string; page?: {ssr?: unknown; padding?: unknown}};
 
-export type SsrResult = {html: string; view: string} | {skipped: string};
+/** `head` : polices du document pour <head> (`fontHead`), données même sans rendu (le viewer en aura besoin). */
+export type SsrResult = {html: string; view: string; head: string} | {skipped: string; head?: string};
 
 
 function initialState(def: StoreDef): unknown {
@@ -108,11 +111,12 @@ export function inert(html: string): string {
 export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   if (!doc || typeof doc !== "object") return {skipped: "document"};
   if (guardDocument(doc).length) return {skipped: "guard"};
+  const head = fontHead(doc);
   const views = Array.isArray(doc.views) ? doc.views : [];
   const view = views.find((v) => v?.id === doc.defaultView) ?? views[0];
-  if (!view || Array.isArray(view.a2ui) || !view.root || typeof view.root !== "object") return {skipped: "view"};
+  if (!view || Array.isArray(view.a2ui) || !view.root || typeof view.root !== "object") return {skipped: "view", head};
 
-  if (doc.page?.ssr === false) return {skipped: "page"};
+  if (doc.page?.ssr === false) return {skipped: "page", head};
 
   resetConcordeServerState();
   for (const [id, def] of Object.entries(doc.data?.stores ?? {})) {
@@ -131,11 +135,38 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   let html = await draw();
   // Rendu serveur ou chargement du viewer : `page.ssr` du document, sinon pas de rendu serveur pour une vue
   // dont une scène dessinée dans le navigateur (canvas, 3D, carte, vidéo, Markdown…) remplit l'écran.
-  if (doc.page?.ssr !== true && stageIn(html, String(doc.page?.padding ?? "normal"))) return {skipped: "stage"};
+  if (doc.page?.ssr !== true && stageIn(html, String(doc.page?.padding ?? "normal"))) return {skipped: "stage", head};
   // Icônes relevées au premier rendu : chargées, puis placées en ligne par un second rendu.
   if (pendingIcons() && (await loadIcons())) html = await draw();
-  if (!hasVisibleContent(html)) return {skipped: "empty"};
-  return {html: inert(html), view: view.id ?? ""};
+  if (!hasVisibleContent(html)) return {skipped: "empty", head};
+  return {html: inert(await framed(doc, views, view.id ?? "", html)), view: view.id ?? "", head};
+}
+
+/**
+ * Cadre du viewer autour de la vue (`artifact-viewer` : fond de page, barre des vues avec les attributs que `sonic-menu`
+ * pose aux onglets, marges `page.padding`) : la
+ * vue rendue ici est à la même place que celle du viewer, rien ne saute quand il la remplace.
+ */
+async function framed(doc: Doc, views: ViewDef[], current: string, view: string): Promise<string> {
+  const frame = pageFrame(doc);
+  const tabs = views.filter((v) => v.hidden !== true);
+  const nav =
+    tabs.length > 1 && frame.nav !== "none"
+      ? await collectResult(
+          render(html`<nav class="artifact-nav px-3 pt-3 sm:px-4 print:hidden" aria-label="Vues">
+            <sonic-menu direction="row" scrollable size="sm">
+              ${tabs.map(
+                (v) => html`<sonic-menu-item radio formDataProvider=${VIEW_DP} name="view" value=${String(v.id ?? "")}
+                  variant="ghost" size="sm" align="left" ?active=${v.id === current}
+                  >${String(v.title ?? v.id ?? "")}</sonic-menu-item
+                >`,
+              )}
+            </sonic-menu>
+          </nav>`),
+        )
+      : "";
+  const bg = frame.background ? ` style="background:${frame.background.replace(/"/g, "")}"` : "";
+  return `<div class="artifact-bare flex flex-col min-h-full"${bg}>${nav}<div class="artifact-sdui flex-1 min-h-[12rem] ${paddingClass(frame.padding)}">${view}</div></div>`;
 }
 
 /**
