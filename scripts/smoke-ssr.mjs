@@ -5,7 +5,7 @@
 import {pathToFileURL} from "node:url";
 import path from "node:path";
 
-const {renderArtifact, renderHome, renderApp, renderLoader, visibleContent, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
+const {renderArtifact, renderHome, renderApp, renderLoader, visibleContent, stageIn, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
 let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : " " + detail}`);
@@ -121,6 +121,18 @@ check("accueil : vitrine publiée", /Carte A/.test(homeText) && /Carte B/.test(h
 check("accueil : inerte, polices du site", !/<artifact-landing/.test(home.html ?? "") && home.head === "");
 check("accueil : place de la pile gardée", /aspect-ratio:/.test(home.html ?? ""));
 check("accueil : icônes de l'API servie", /https:\/\/api\.example\.test\/api\/public\/artifacts\/carte-a\/icon\.svg/.test(home.html ?? ""));
+// Scène à résolution réduite puis agrandie (jeu) : remplit l'écran comme à 100 %.
+check(
+  "scène réduite puis agrandie = scène",
+  stageIn('<sonic-shader style="position:absolute;left:0;top:0;width:60%;height:60%;transform:scale(1.6667);transform-origin:0 0"></sonic-shader>') === "sonic-shader" &&
+    stageIn('<sonic-shader style="position:absolute;width:30%;height:30%;transform:scale(1.5)"></sonic-shader>') === null,
+);
+// Textes tirés de `data.transforms` (JSONata sans source), comme le viewer.
+const fromTransforms = await renderArtifact({
+  ...doc([{tagName: "h1", nodes: [{tagName: "sonic-value", attributes: {dataProvider: "t0", key: "titre"}}]}]),
+  data: {transforms: {t0: {jsonata: '{"titre": "Tension de commande"}'}}},
+});
+check("transforms du document évaluées", /Tension de commande/.test(text(fromTransforms.html ?? "")), JSON.stringify(fromTransforms).slice(0, 200));
 const loader = await renderLoader();
 check("attente : <artifact-loader> inerte", /^(?:<!--[^>]*-->)?<ssr-artifact-loader><template shadowroot/.test(loader.html) && /role="status"/.test(loader.html));
 const homeDefault = await renderHome({records: []});

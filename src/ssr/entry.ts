@@ -22,6 +22,7 @@ import Format from "@supersoniks/concorde/core/utils/Format";
 import "../app/concorde-elements";
 import {guardDocument} from "../app/sdui-guard";
 import {VIEW_DP} from "../app/dp-namespace";
+import {applySafeTransforms, type TransformMap} from "../app/jsonata-safe";
 import {collectDerivations, runDerivations} from "./derivations";
 import {installServerIf} from "./server-if";
 import {installServerIcons, loadIcons, pendingIcons} from "./icons";
@@ -76,7 +77,7 @@ installServerIcons();
 
 type StoreDef = {initial?: unknown; dataProvider?: string};
 type ViewDef = {id?: string; root?: unknown; a2ui?: unknown};
-type Doc = {data?: {stores?: Record<string, StoreDef>}; views?: ViewDef[]; defaultView?: string; page?: {ssr?: unknown; padding?: unknown}};
+type Doc = {data?: {stores?: Record<string, StoreDef>; transforms?: TransformMap}; views?: ViewDef[]; defaultView?: string; page?: {ssr?: unknown; padding?: unknown}};
 
 export type SsrResult = {html: string; view: string} | {skipped: string};
 
@@ -117,6 +118,11 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   for (const [id, def] of Object.entries(doc.data?.stores ?? {})) {
     if (!def || typeof def !== "object") continue;
     PublisherManager.get(def.dataProvider || id).set(initialState(def));
+  }
+  // `data.transforms` (textes, tables calculées) comme `publishTransforms` du viewer ; sans les sources, lues
+  // dans le navigateur : une transform qui en dépend ne donne rien ici et reste au viewer.
+  for (const [name, value] of Object.entries(await applySafeTransforms({}, doc.data?.transforms))) {
+    if (value !== undefined && value !== null) PublisherManager.get(name).set(value);
   }
   PublisherManager.get(VIEW_DP).set({view: view.id ?? ""});
   await runDerivations(collectDerivations(view.root));
