@@ -6,7 +6,13 @@ export const artifactsUiKey = new DataProviderKey<ArtifactsUi>("artifactsUi");
 export type ArtifactListFilter = {
   q: string;
   visibility: string;
+  /** Nom de catégorie, ou "all". */
+  tag: string;
+  /** Modifié depuis N jours ("7", "30", "90"), ou "all". */
+  period: string;
+  /** updatedAt | title | slug | visibility | version */
   sort: string;
+  dir: "asc" | "desc";
 };
 
 export const artifactListFilterKey = new DataProviderKey<ArtifactListFilter>(
@@ -14,7 +20,7 @@ export const artifactListFilterKey = new DataProviderKey<ArtifactListFilter>(
 );
 
 export function emptyArtifactListFilter(): ArtifactListFilter {
-  return {q: "", visibility: "all", sort: "updatedAt"};
+  return {q: "", visibility: "all", tag: "all", period: "all", sort: "updatedAt", dir: "desc"};
 }
 
 export type ArtifactEditForm = {

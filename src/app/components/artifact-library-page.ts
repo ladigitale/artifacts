@@ -7,6 +7,12 @@ import "@supersoniks/concorde/menu";
 import "@supersoniks/concorde/menu-item";
 import "@supersoniks/concorde/divider";
 import "@supersoniks/concorde/tooltip";
+import "@supersoniks/concorde/input";
+import "@supersoniks/concorde/modal";
+import "@supersoniks/concorde/modal-title";
+import "@supersoniks/concorde/modal-content";
+import "@supersoniks/concorde/modal-actions";
+import {SonicToast} from "@supersoniks/concorde/toast";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {handle} from "@supersoniks/concorde/decorators";
@@ -23,6 +29,7 @@ import {
   artifactSharePath,
   deleteArtifact,
   listMyArtifacts,
+  patchArtifact,
   tadaaaLoginUrl,
   type ArtifactSummary,
 } from "../cloud/client";
@@ -39,10 +46,58 @@ const VISIBILITY_OPTS = [
 ] as const;
 
 const SORT_OPTS = [
-  {value: "updatedAt", label: "Modifié récemment"},
+  {value: "updatedAt", label: "Date de modification"},
   {value: "title", label: "Titre"},
   {value: "slug", label: "Slug"},
+  {value: "visibility", label: "Visibilité"},
+  {value: "version", label: "Version"},
 ] as const;
+
+const PERIOD_OPTS = [
+  {value: "all", label: "Toutes les dates"},
+  {value: "7", label: "7 derniers jours"},
+  {value: "30", label: "30 derniers jours"},
+  {value: "90", label: "3 derniers mois"},
+] as const;
+
+/** Sens naturel à la première demande d'un tri : le plus récent ou le plus haut d'abord. */
+const DEFAULT_DIR: Record<string, "asc" | "desc"> = {updatedAt: "desc", version: "desc"};
+const VIS_RANK: Record<string, number> = {public: 0, link: 1, private: 2};
+
+/** Filtre ↔ adresse : `?q=&vis=&cat=&periode=&tri=&ordre=`, pour partager ou retrouver une vue. */
+const URL_KEYS: [keyof ArtifactListFilter, string][] = [
+  ["q", "q"],
+  ["visibility", "vis"],
+  ["tag", "cat"],
+  ["period", "periode"],
+  ["sort", "tri"],
+  ["dir", "ordre"],
+];
+
+function filterFromUrl(): Partial<ArtifactListFilter> {
+  const p = new URLSearchParams(location.search);
+  const out: Record<string, string> = {};
+  for (const [k, u] of URL_KEYS) {
+    const v = p.get(u);
+    if (v) out[k] = v;
+  }
+  return out as Partial<ArtifactListFilter>;
+}
+
+function writeFilterToUrl(f: ArtifactListFilter): void {
+  const empty = emptyArtifactListFilter();
+  const p = new URLSearchParams(location.search);
+  for (const [k, u] of URL_KEYS) {
+    const v = String(f[k] ?? "");
+    if (v && v !== String(empty[k])) p.set(u, v);
+    else p.delete(u);
+  }
+  const qs = p.toString();
+  const next = location.pathname + (qs ? `?${qs}` : "") + location.hash;
+  if (next !== location.pathname + location.search + location.hash) history.replaceState(history.state, "", next);
+}
+
+type Confirm = {title: string; text: string; action: string; danger?: boolean; run: () => Promise<void>};
 
 const libraryStyles = css`
   .grow {
@@ -68,7 +123,7 @@ const libraryStyles = css`
     white-space: nowrap;
   }
   td {
-    padding: var(--ui-3);
+    padding: var(--ui-2) var(--ui-3);
     vertical-align: middle;
   }
   tbody tr {
@@ -112,6 +167,7 @@ const libraryStyles = css`
     overflow-wrap: anywhere;
     font-size: var(--ui-fs-md);
     font-weight: 600;
+    line-height: 1.35;
     text-decoration: none;
   }
   .title:hover {
@@ -162,44 +218,62 @@ const libraryStyles = css`
   thead {
     display: none;
   }
-  .selbar {
+  .bulk {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--ui-2);
+    gap: var(--ui-1) var(--ui-2);
     padding: var(--ui-2) var(--ui-3);
     background: var(--ui-selected);
     border-bottom: 1px solid var(--ui-line);
     font-size: var(--ui-fs-sm);
+  }
+  .bulk .count {
     font-weight: 600;
+    margin-inline-end: var(--ui-2);
   }
-  .toast {
-    position: fixed;
-    inset-block-end: calc(var(--ui-6) + env(safe-area-inset-bottom));
-    inset-inline: 0;
-    width: fit-content;
-    margin-inline: auto;
-    max-width: calc(100vw - 2rem);
-    padding: var(--ui-2) var(--ui-4);
-    border-radius: 9999px;
-    background: var(--sc-base-content);
-    color: var(--sc-base);
-    font-size: var(--ui-fs-sm);
-    font-weight: 500;
-    box-shadow: var(--ui-shadow-pop);
-    animation: toast-in 0.25s var(--ui-ease);
-    z-index: 5;
+  .count-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-2);
   }
-  @media (max-width: 767px) {
-    .toast {
-      inset-block-end: calc(4.5rem + env(safe-area-inset-bottom));
-    }
+  th .sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
   }
-  @keyframes toast-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.5rem);
-    }
+  th .sort:hover,
+  th[aria-sort] .sort {
+    color: var(--sc-base-content);
+  }
+  .tag {
+    margin-inline-start: var(--ui-2);
+    vertical-align: 0.1em;
+  }
+  .menu-head {
+    padding: var(--ui-2) var(--ui-3) var(--ui-1);
+    color: var(--ui-muted);
+    font-size: var(--ui-fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .menu-form {
+    display: flex;
+    gap: var(--ui-2);
+    padding: var(--ui-2);
+  }
+  .menu-form sonic-input {
+    flex: 1;
   }
   .sk-row {
     display: flex;
@@ -258,17 +332,32 @@ export class ArtifactLibraryPage extends LitElement {
    */
   @handle(artifactListFilterKey.q)
   onQuery(v: string | null | undefined): void {
-    this.filter = {...this.filter, q: v ?? ""};
+    this.patchFilter({q: v ?? ""});
   }
 
   @handle(artifactListFilterKey.visibility)
   onVisibility(v: string | null | undefined): void {
-    this.filter = {...this.filter, visibility: v || "all"};
+    this.patchFilter({visibility: v || "all"});
+  }
+
+  @handle(artifactListFilterKey.tag)
+  onTag(v: string | null | undefined): void {
+    this.patchFilter({tag: v || "all"});
+  }
+
+  @handle(artifactListFilterKey.period)
+  onPeriod(v: string | null | undefined): void {
+    this.patchFilter({period: v || "all"});
   }
 
   @handle(artifactListFilterKey.sort)
   onSort(v: string | null | undefined): void {
-    this.filter = {...this.filter, sort: v || "updatedAt"};
+    this.patchFilter({sort: v || "updatedAt"});
+  }
+
+  @handle(artifactListFilterKey.dir)
+  onDir(v: string | null | undefined): void {
+    this.patchFilter({dir: v === "asc" ? "asc" : "desc"});
   }
 
   @state() private items: ArtifactSummary[] = [];
@@ -276,15 +365,31 @@ export class ArtifactLibraryPage extends LitElement {
   @state() private loading = true;
   @state() private selected = new Set<string>();
   @state() private busy = false;
-  @state() private copiedId = "";
+  @state() private confirm: Confirm | null = null;
+  @state() private newTag = "";
 
   connectedCallback() {
     super.connectedCallback();
-    dp(artifactListFilterKey);
-    if (!dp(artifactListFilterKey).get()) {
-      set(artifactListFilterKey, emptyArtifactListFilter());
-    }
+    set(artifactListFilterKey, {...emptyArtifactListFilter(), ...(dp(artifactListFilterKey).get() ?? {}), ...filterFromUrl()});
     void this.refresh();
+  }
+
+  private patchFilter(p: Partial<ArtifactListFilter>) {
+    this.filter = {...this.filter, ...p};
+    writeFilterToUrl(this.filter);
+  }
+
+  private setFilter(p: Partial<ArtifactListFilter>) {
+    set(artifactListFilterKey, {...emptyArtifactListFilter(), ...this.filter, ...p});
+  }
+
+  /** La sélection ne garde que les lignes visibles : une action par lot ne touche jamais une ligne cachée par un filtre. */
+  protected willUpdate(changed: Map<string, unknown>): void {
+    if ((changed.has("filter") || changed.has("items")) && this.selected.size) {
+      const visible = new Set(this.filtered().map((a) => a.id));
+      const kept = [...this.selected].filter((id) => visible.has(id));
+      if (kept.length !== this.selected.size) this.selected = new Set(kept);
+    }
   }
 
   private async refresh() {
@@ -297,7 +402,6 @@ export class ArtifactLibraryPage extends LitElement {
     }
     try {
       this.items = await listMyArtifacts();
-      this.selected = new Set();
     } catch (e) {
       this.error = explainFetchError(e, loadApiBaseUrl());
       this.items = [];
@@ -311,46 +415,75 @@ export class ArtifactLibraryPage extends LitElement {
     location.assign(tadaaaLoginUrl(`${location.origin}/cloud`));
   }
 
+  /** Catégories présentes dans la bibliothèque, par fréquence. */
+  private allTags(): string[] {
+    const n = new Map<string, number>();
+    for (const a of this.items) for (const t of a.tags ?? []) n.set(t.name, (n.get(t.name) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([k]) => k);
+  }
+
   private filtered(): ArtifactSummary[] {
-    const q = (this.filter?.q ?? "").trim().toLowerCase();
-    const vis = this.filter?.visibility || "all";
-    const sort = this.filter?.sort || "updatedAt";
+    const f = this.filter ?? emptyArtifactListFilter();
+    const q = (f.q ?? "").trim().toLowerCase();
     let rows = [...this.items];
-    if (vis !== "all") {
-      rows = rows.filter((a) => a.visibility === vis);
+    if (f.visibility && f.visibility !== "all") rows = rows.filter((a) => a.visibility === f.visibility);
+    if (f.tag && f.tag !== "all") rows = rows.filter((a) => (a.tags ?? []).some((t) => t.name === f.tag));
+    if (f.period && f.period !== "all") {
+      const since = Date.now() - Number(f.period) * 86_400_000;
+      rows = rows.filter((a) => new Date(a.updatedAt).getTime() >= since);
     }
     if (q) {
       rows = rows.filter(
         (a) =>
           a.title.toLowerCase().includes(q) ||
           a.slug.toLowerCase().includes(q) ||
-          (a.description ?? "").toLowerCase().includes(q),
+          (a.description ?? "").toLowerCase().includes(q) ||
+          (a.tags ?? []).some((t) => t.name.toLowerCase().includes(q)),
       );
     }
-    rows.sort((a, b) => {
-      if (sort === "title") return a.title.localeCompare(b.title, "fr");
-      if (sort === "slug") return a.slug.localeCompare(b.slug, "fr");
-      return (b.updatedAt || "").localeCompare(a.updatedAt || "");
-    });
+    const sign = f.dir === "asc" ? 1 : -1;
+    const cmp: Record<string, (a: ArtifactSummary, b: ArtifactSummary) => number> = {
+      title: (a, b) => a.title.localeCompare(b.title, "fr"),
+      slug: (a, b) => a.slug.localeCompare(b.slug, "fr"),
+      visibility: (a, b) => (VIS_RANK[a.visibility] ?? 9) - (VIS_RANK[b.visibility] ?? 9),
+      version: (a, b) => (a.currentVersion ?? 0) - (b.currentVersion ?? 0),
+      updatedAt: (a, b) => (a.updatedAt || "").localeCompare(b.updatedAt || ""),
+    };
+    const by = cmp[f.sort] ?? cmp.updatedAt;
+    rows.sort((a, b) => sign * by(a, b) || a.title.localeCompare(b.title, "fr"));
     return rows;
   }
 
+  private sortBy(key: string) {
+    const same = this.filter.sort === key;
+    const dir = same ? (this.filter.dir === "asc" ? "desc" : "asc") : (DEFAULT_DIR[key] ?? "asc");
+    this.setFilter({sort: key, dir});
+  }
+
+  private th(cls: string, key: string, label: string) {
+    const on = this.filter.sort === key;
+    const sort = on ? (this.filter.dir === "asc" ? "ascending" : "descending") : nothing;
+    return html`<th class=${cls} aria-sort=${sort}>
+      <button type="button" class="sort" @click=${() => this.sortBy(key)}>
+        ${label}
+        ${on
+          ? html`<sonic-icon library="custom" name=${this.filter.dir === "asc" ? "nav-arrow-up" : "nav-arrow-down"} size="xs"></sonic-icon>`
+          : nothing}
+      </button>
+    </th>`;
+  }
+
   private openArtifact(a: ArtifactSummary) {
-    const path = artifactSharePath(a);
-    window.open(path, "_blank", "noopener,noreferrer");
+    window.open(artifactSharePath(a), "_blank", "noopener,noreferrer");
   }
 
   private async copyLink(a: ArtifactSummary) {
-    const path = artifactSharePath(a);
-    const url = new URL(path, location.origin).href;
+    const url = new URL(artifactSharePath(a), location.origin).href;
     try {
       await navigator.clipboard.writeText(url);
-      this.copiedId = a.id;
-      window.setTimeout(() => {
-        if (this.copiedId === a.id) this.copiedId = "";
-      }, 2000);
+      SonicToast.add({text: "Lien copié dans le presse-papiers", status: "success"});
     } catch {
-      prompt("Copiez le lien :", url);
+      SonicToast.add({text: `Copie impossible. Lien : ${url}`, status: "warning", ghost: true});
     }
   }
 
@@ -359,7 +492,6 @@ export class ArtifactLibraryPage extends LitElement {
   }
 
   private renderActions(a: ArtifactSummary) {
-    const copied = this.copiedId === a.id;
     return html`
       <sonic-button
         class="open"
@@ -386,18 +518,12 @@ export class ArtifactLibraryPage extends LitElement {
             <sonic-icon library="custom" name="more-vert" size="lg"></sonic-icon>
           </sonic-button>
         </sonic-tooltip>
-        <sonic-menu
-          slot="content"
-          direction="column"
-          align="left"
-          size="sm"
-          minWidth="13rem"
-        >
+        <sonic-menu slot="content" direction="column" align="left" size="sm" minWidth="13rem">
           <sonic-menu-item @click=${(e: Event) => { hidePop(e); this.openArtifact(a); }}>
             ${this.menuIcon("open-new-window")} Ouvrir l’artefact
           </sonic-menu-item>
           <sonic-menu-item @click=${(e: Event) => { hidePop(e); void this.copyLink(a); }}>
-            ${this.menuIcon(copied ? "check" : "copy")} Copier le lien
+            ${this.menuIcon("copy")} Copier le lien
           </sonic-menu-item>
           <sonic-menu-item @click=${(e: Event) => { hidePop(e); navigate(`/admin/${a.slug}/edit`); }}>
             ${this.menuIcon("edit-pencil")} Modifier
@@ -412,26 +538,13 @@ export class ArtifactLibraryPage extends LitElement {
           <sonic-menu-item
             type="danger"
             ?disabled=${this.busy}
-            @click=${(e: Event) => { hidePop(e); void this.removeOne(a); }}
+            @click=${(e: Event) => { hidePop(e); this.askDelete([a]); }}
           >
             ${this.menuIcon("trash")} Supprimer
           </sonic-menu-item>
         </sonic-menu>
       </sonic-pop>
     `;
-  }
-
-  private async removeOne(a: ArtifactSummary) {
-    if (!confirm(`Supprimer « ${a.title} » ?`)) return;
-    this.busy = true;
-    try {
-      await deleteArtifact(a.id);
-      await this.refresh();
-    } catch (e) {
-      this.error = explainFetchError(e, loadApiBaseUrl());
-    } finally {
-      this.busy = false;
-    }
   }
 
   private toggle(id: string, on: boolean) {
@@ -445,68 +558,149 @@ export class ArtifactLibraryPage extends LitElement {
     this.selected = on ? new Set(rows.map((r) => r.id)) : new Set();
   }
 
-  private async removeSelected() {
-    const ids = [...this.selected];
-    if (!ids.length) return;
-    if (!confirm(`Supprimer ${ids.length} artefact(s) ?`)) return;
+  private plural(n: number): string {
+    return n === 1 ? "1 artefact" : `${n} artefacts`;
+  }
+
+  /** Applique une opération à chaque artefact, puis résume (toast) et relit la liste. */
+  private async runBulk(rows: ArtifactSummary[], op: (a: ArtifactSummary) => Promise<unknown>, done: string) {
     this.busy = true;
-    try {
-      await Promise.all(ids.map((id) => deleteArtifact(id)));
-      await this.refresh();
-    } catch (e) {
-      this.error = explainFetchError(e, loadApiBaseUrl());
-    } finally {
-      this.busy = false;
+    const results = await Promise.allSettled(rows.map(op));
+    const failed = results.filter((r) => r.status === "rejected").length;
+    this.busy = false;
+    if (failed) {
+      SonicToast.add({text: `${rows.length - failed} sur ${rows.length} : ${done}. ${failed} en échec.`, status: "error"});
+    } else {
+      SonicToast.add({text: `${this.plural(rows.length)} : ${done}.`, status: "success"});
     }
+    await this.refresh();
+  }
+
+  private askDelete(rows: ArtifactSummary[]) {
+    if (!rows.length) return;
+    this.confirm = {
+      title: rows.length === 1 ? `Supprimer « ${rows[0].title} » ?` : `Supprimer ${this.plural(rows.length)} ?`,
+      text: "Leurs données et leurs versions sont supprimées avec eux. Les liens déjà partagés ne mèneront plus nulle part.",
+      action: "Supprimer",
+      danger: true,
+      run: async () => {
+        await this.runBulk(rows, (a) => deleteArtifact(a.id), "supprimé(s)");
+        this.selected = new Set();
+      },
+    };
+  }
+
+  private setVisibility(rows: ArtifactSummary[], visibility: string) {
+    const todo = rows.filter((a) => a.visibility !== visibility);
+    const label = VISIBILITY_LABELS[visibility]?.label.toLowerCase() ?? visibility;
+    if (!todo.length) {
+      SonicToast.add({text: `Déjà en ${label}.`, status: "info"});
+      return;
+    }
+    const run = () => this.runBulk(todo, (a) => patchArtifact(a.id, {visibility}), `passé(s) en ${label}`);
+    if (visibility === "public") {
+      this.confirm = {
+        title: `Rendre public ${todo.length === 1 ? `« ${todo[0].title} »` : this.plural(todo.length)} ?`,
+        text: "Toute personne qui a l’adresse pourra l’ouvrir, et la page pourra être trouvée.",
+        action: "Rendre public",
+        run,
+      };
+      return;
+    }
+    void run();
+  }
+
+  private editTags(rows: ArtifactSummary[], name: string, add: boolean) {
+    const tag = name.trim();
+    if (!tag) return;
+    const todo = rows.filter((a) => (a.tags ?? []).some((t) => t.name === tag) !== add);
+    if (!todo.length) {
+      SonicToast.add({text: add ? `Toutes ont déjà « ${tag} ».` : `Aucune n’a « ${tag} ».`, status: "info"});
+      return;
+    }
+    void this.runBulk(
+      todo,
+      (a) => {
+        const names = (a.tags ?? []).map((t) => t.name).filter((n) => n !== tag);
+        return patchArtifact(a.id, {tags: add ? [...names, tag] : names});
+      },
+      add ? `catégorie « ${tag} » ajoutée` : `catégorie « ${tag} » retirée`,
+    );
+    this.newTag = "";
   }
 
   private selects(): FilterSelectConfig[] {
     const f = this.filter ?? emptyArtifactListFilter();
-    const visLabel =
-      f.visibility && f.visibility !== "all"
-        ? (VISIBILITY_OPTS.find((o) => o.value === f.visibility)?.label ?? "Visibilité")
-        : "Visibilité";
-    const sortLabel = SORT_OPTS.find((o) => o.value === f.sort)?.label ?? "Ordre";
-    return [
+    const label = <T extends {value: string; label: string}>(opts: readonly T[], v: string, dflt: string) =>
+      opts.find((o) => o.value === v)?.label ?? dflt;
+    const tags = this.allTags();
+    const out: FilterSelectConfig[] = [
       {
         name: "visibility",
         label: "Visibilité",
-        triggerLabel: visLabel,
+        triggerLabel: f.visibility !== "all" ? label(VISIBILITY_OPTS, f.visibility, "Visibilité") : "Visibilité",
         icon: "eye",
         options: [...VISIBILITY_OPTS],
         value: f.visibility,
         defaultValue: "all",
       },
+    ];
+    if (tags.length) {
+      out.push({
+        name: "tag",
+        label: "Catégorie",
+        triggerLabel: f.tag !== "all" ? f.tag : "Catégorie",
+        icon: "label",
+        options: [{value: "all", label: "Toutes"}, ...tags.map((t) => ({value: t, label: t}))],
+        value: f.tag,
+        defaultValue: "all",
+      });
+    }
+    out.push(
+      {
+        name: "period",
+        label: "Modifié",
+        triggerLabel: f.period !== "all" ? label(PERIOD_OPTS, f.period, "Date") : "Date",
+        icon: "calendar",
+        options: [...PERIOD_OPTS],
+        value: f.period,
+        defaultValue: "all",
+      },
       {
         name: "sort",
-        label: "Ordre",
-        triggerLabel: sortLabel,
-        icon: "sort",
+        label: "Trier par",
+        triggerLabel: label(SORT_OPTS, f.sort, "Tri"),
+        icon: f.dir === "asc" ? "sort-up" : "sort-down",
         options: [...SORT_OPTS],
         value: f.sort,
-        defaultValue: "updatedAt",
+        // Un tri n'est pas un filtre : jamais affiché comme actif.
+        defaultValue: f.sort,
       },
-    ];
-  }
-
-  private plural(n: number): string {
-    return n === 1 ? "1 artefact" : `${n} artefacts`;
+    );
+    return out;
   }
 
   private onSelect = (e: Event) => {
     const {name, value} = (e as CustomEvent<{name: string; value: string}>).detail;
-    set(artifactListFilterKey, {...emptyArtifactListFilter(), ...(this.filter ?? {}), [name]: value});
+    if (name === "sort") {
+      this.setFilter({sort: value, dir: value === this.filter.sort ? this.filter.dir : (DEFAULT_DIR[value] ?? "asc")});
+      return;
+    }
+    this.setFilter({[name]: value} as Partial<ArtifactListFilter>);
   };
 
+  private hasFilters(): boolean {
+    const f = this.filter;
+    return !!(f.q?.trim() || f.visibility !== "all" || f.tag !== "all" || f.period !== "all");
+  }
+
   private resetFilters() {
-    set(artifactListFilterKey, emptyArtifactListFilter());
+    set(artifactListFilterKey, {...emptyArtifactListFilter(), sort: this.filter.sort, dir: this.filter.dir});
   }
 
   private pill(visibility: string) {
     const v = VISIBILITY_LABELS[visibility];
-    return html`<span class="pill" data-tone=${visibility} title=${v?.hint ?? ""}
-      >${v?.label ?? visibility}</span
-    >`;
+    return html`<span class="pill" data-tone=${visibility} title=${v?.hint ?? ""}>${v?.label ?? visibility}</span>`;
   }
 
   private renderSkeleton() {
@@ -529,7 +723,7 @@ export class ArtifactLibraryPage extends LitElement {
           <h2>Aucun artefact ne correspond</h2>
           <p>Essayez un autre mot, ou retirez les filtres pour revoir toute la bibliothèque.</p>
           <sonic-button type="default" size="sm" variant="outline" @click=${() => this.resetFilters()}>
-            Réinitialiser les filtres
+            Effacer les filtres
           </sonic-button>
         </div>
       `;
@@ -555,8 +749,110 @@ export class ArtifactLibraryPage extends LitElement {
     `;
   }
 
+  private renderBulk(rows: ArtifactSummary[]) {
+    const sel = rows.filter((a) => this.selected.has(a.id));
+    if (!sel.length) return nothing;
+    const allOn = sel.length === rows.length;
+    const tags = this.allTags();
+    return html`
+      <div class="bulk" role="region" aria-label="Actions sur la sélection">
+        <span class="count num" aria-live="polite">${sel.length} sélectionné${sel.length > 1 ? "s" : ""}</span>
+        ${allOn
+          ? nothing
+          : html`<sonic-button size="xs" variant="ghost" @click=${() => this.toggleAll(rows, true)}
+              >Sélectionner les ${rows.length} résultats</sonic-button
+            >`}
+        <sonic-button size="xs" variant="ghost" @click=${() => this.toggleAll(rows, false)}>Désélectionner</sonic-button>
+        <span class="grow"></span>
+        <sonic-pop placement="bottom-end" shadow="sm">
+          <sonic-button size="sm" variant="outline" ?disabled=${this.busy}>
+            <sonic-icon slot="prefix" library="custom" name="eye" size="sm"></sonic-icon>
+            Visibilité
+            <sonic-icon slot="suffix" library="custom" name="nav-arrow-down" size="xs"></sonic-icon>
+          </sonic-button>
+          <sonic-menu slot="content" direction="column" align="left" size="sm" minWidth="13rem">
+            ${(["public", "link", "private"] as const).map(
+              (v) => html`<sonic-menu-item @click=${(e: Event) => { hidePop(e); this.setVisibility(sel, v); }}>
+                ${VISIBILITY_LABELS[v].label}
+              </sonic-menu-item>`,
+            )}
+          </sonic-menu>
+        </sonic-pop>
+        <sonic-pop placement="bottom-end" shadow="sm">
+          <sonic-button size="sm" variant="outline" ?disabled=${this.busy}>
+            <sonic-icon slot="prefix" library="custom" name="label" size="sm"></sonic-icon>
+            Catégories
+            <sonic-icon slot="suffix" library="custom" name="nav-arrow-down" size="xs"></sonic-icon>
+          </sonic-button>
+          <sonic-menu slot="content" direction="column" align="left" size="sm" minWidth="16rem">
+            <form
+              class="menu-form"
+              @submit=${(e: Event) => {
+                e.preventDefault();
+                hidePop(e);
+                this.editTags(sel, this.newTag, true);
+              }}
+            >
+              <sonic-input
+                size="sm"
+                placeholder="Nouvelle catégorie"
+                .value=${this.newTag}
+                @input=${(e: Event) => (this.newTag = (e.target as HTMLInputElement).value ?? "")}
+              ></sonic-input>
+              <sonic-button size="sm" type="primary" ?disabled=${!this.newTag.trim()} @click=${(e: Event) => { hidePop(e); this.editTags(sel, this.newTag, true); }}
+                >Ajouter</sonic-button
+              >
+            </form>
+            ${tags.length
+              ? html`<span class="menu-head">Ajouter</span>
+                  ${tags.map(
+                    (t) => html`<sonic-menu-item @click=${(e: Event) => { hidePop(e); this.editTags(sel, t, true); }}>
+                      ${this.menuIcon("plus")} ${t}
+                    </sonic-menu-item>`,
+                  )}
+                  <span class="menu-head">Retirer</span>
+                  ${tags
+                    .filter((t) => sel.some((a) => (a.tags ?? []).some((x) => x.name === t)))
+                    .map(
+                      (t) => html`<sonic-menu-item @click=${(e: Event) => { hidePop(e); this.editTags(sel, t, false); }}>
+                        ${this.menuIcon("minus")} ${t}
+                      </sonic-menu-item>`,
+                    )}`
+              : nothing}
+          </sonic-menu>
+        </sonic-pop>
+        <sonic-button size="sm" variant="outline" type="danger" ?disabled=${this.busy} @click=${() => this.askDelete(sel)}>
+          <sonic-icon slot="prefix" library="custom" name="trash" size="sm"></sonic-icon>
+          Supprimer
+        </sonic-button>
+      </div>
+    `;
+  }
+
+  private renderConfirm() {
+    const c = this.confirm;
+    return html`<sonic-modal maxWidth="min(100vw, 30rem)" .visible=${!!c} @hidden=${() => (this.confirm = null)}>
+      <sonic-modal-title>${c?.title ?? ""}</sonic-modal-title>
+      <sonic-modal-content><p>${c?.text ?? ""}</p></sonic-modal-content>
+      <sonic-modal-actions>
+        <sonic-button variant="ghost" @click=${() => (this.confirm = null)}>Annuler</sonic-button>
+        <sonic-button
+          type=${c?.danger ? "danger" : "primary"}
+          ?loading=${this.busy}
+          @click=${async () => {
+            const run = c?.run;
+            this.confirm = null;
+            await run?.();
+          }}
+          >${c?.action ?? "Confirmer"}</sonic-button
+        >
+      </sonic-modal-actions>
+    </sonic-modal>`;
+  }
+
   private renderRow(a: ArtifactSummary) {
     const on = this.selected.has(a.id);
+    const tag = a.tags?.[0]?.name;
     return html`
       <tr data-selected=${on ? "true" : "false"}>
         <td class="c-check">
@@ -577,7 +873,7 @@ export class ArtifactLibraryPage extends LitElement {
               e.preventDefault();
               navigate(`/admin/${a.slug}/edit`);
             }}
-            >${a.title}</a
+            >${a.title}${tag ? html`<sonic-badge class="tag" size="xs" variant="outline">${tag}</sonic-badge>` : nothing}</a
           >
           <code class="slug">${a.slug}</code>
           <span class="meta-m">
@@ -616,7 +912,6 @@ export class ArtifactLibraryPage extends LitElement {
 
     const rows = this.filtered();
     const allOn = rows.length > 0 && rows.every((r) => this.selected.has(r.id));
-    const selCount = this.selected.size;
     const count = this.loading
       ? "Chargement…"
       : rows.length === this.items.length
@@ -624,15 +919,16 @@ export class ArtifactLibraryPage extends LitElement {
         : `${rows.length} sur ${this.plural(this.items.length)}`;
 
     return html`
-      <div
-        class="page"
-        formDataProvider=${artifactListFilterKey.path}
-        dataFilterProvider=${artifactListFilterKey.path}
-      >
+      <div class="page" formDataProvider=${artifactListFilterKey.path} dataFilterProvider=${artifactListFilterKey.path}>
         <div class="page-head">
           <div class="titles">
             <h1>Bibliothèque</h1>
-            <p class="sub" aria-live="polite">${count}</p>
+            <p class="sub count-line" aria-live="polite">
+              ${count}
+              ${this.hasFilters()
+                ? html`<sonic-button size="xs" variant="link" @click=${() => this.resetFilters()}>Effacer les filtres</sonic-button>`
+                : nothing}
+            </p>
           </div>
           <div class="actions">
             <sonic-button
@@ -642,7 +938,7 @@ export class ArtifactLibraryPage extends LitElement {
               size="sm"
               ?disabled=${this.loading}
               title="Actualiser"
-              aria-label="Actualiser la liste"
+              data-aria-label="Actualiser la liste"
               @click=${() => this.refresh()}
             >
               <sonic-icon library="custom" name="refresh" size="sm"></sonic-icon>
@@ -656,18 +952,16 @@ export class ArtifactLibraryPage extends LitElement {
 
         ${this.items.length || this.loading
           ? html`<artifact-filter-bar
-              searchPlaceholder="Titre, slug ou description…"
-              .selects=${this.selects()}
-              @select-change=${this.onSelect}
-            ></artifact-filter-bar>`
+                searchPlaceholder="Titre, slug, description ou catégorie…"
+                .selects=${this.selects()}
+                @select-change=${this.onSelect}
+              ></artifact-filter-bar>`
           : nothing}
         ${this.error
           ? html`<div class="notice" data-tone="danger" role="alert">
               <sonic-icon library="custom" name="warning-triangle" size="sm"></sonic-icon>
               <span class="grow">${this.error}</span>
-              <sonic-button size="xs" variant="outline" @click=${() => this.refresh()}
-                >Réessayer</sonic-button
-              >
+              <sonic-button size="xs" variant="outline" @click=${() => this.refresh()}>Réessayer</sonic-button>
             </div>`
           : nothing}
         ${this.loading
@@ -678,32 +972,7 @@ export class ArtifactLibraryPage extends LitElement {
               ? nothing
               : html`
                   <div class="panel list">
-                    ${selCount
-                      ? html`<div class="selbar" role="status">
-                          <span class="num">${selCount} sélectionné${selCount > 1 ? "s" : ""}</span>
-                          ${allOn
-                            ? nothing
-                            : html`<sonic-button
-                                size="xs"
-                                variant="ghost"
-                                @click=${() => this.toggleAll(rows, true)}
-                                >Tout sélectionner</sonic-button
-                              >`}
-                          <sonic-button size="xs" variant="ghost" @click=${() => this.toggleAll(rows, false)}
-                            >Désélectionner</sonic-button
-                          >
-                          <span class="grow"></span>
-                          <sonic-button
-                            size="sm"
-                            variant="outline"
-                            ?disabled=${this.busy}
-                            @click=${() => this.removeSelected()}
-                          >
-                            <sonic-icon slot="prefix" library="custom" name="trash" size="sm"></sonic-icon>
-                            Supprimer
-                          </sonic-button>
-                        </div>`
-                      : nothing}
+                    ${this.renderBulk(rows)}
                     <table>
                       <thead>
                         <tr>
@@ -712,16 +981,14 @@ export class ArtifactLibraryPage extends LitElement {
                               <input
                                 type="checkbox"
                                 .checked=${allOn}
-                                @change=${(e: Event) =>
-                                  this.toggleAll(rows, (e.target as HTMLInputElement).checked)}
+                                .indeterminate=${!allOn && this.selected.size > 0}
+                                @change=${(e: Event) => this.toggleAll(rows, (e.target as HTMLInputElement).checked)}
                                 aria-label="Tout sélectionner"
                               />
                             </label>
                           </th>
-                          <th class="c-title">Titre</th>
-                          <th class="c-vis">Visibilité</th>
-                          <th class="c-ver">Version</th>
-                          <th class="c-date">Modifié</th>
+                          ${this.th("c-title", "title", "Titre")} ${this.th("c-vis", "visibility", "Visibilité")}
+                          ${this.th("c-ver", "version", "Version")} ${this.th("c-date", "updatedAt", "Modifié")}
                           <th class="c-act"><span class="sr-only">Actions</span></th>
                         </tr>
                       </thead>
@@ -731,9 +998,7 @@ export class ArtifactLibraryPage extends LitElement {
                     </table>
                   </div>
                 `}
-        <p class="${this.copiedId ? "toast" : "sr-only"}" role="status">
-          ${this.copiedId ? "Lien copié dans le presse-papiers" : ""}
-        </p>
+        ${this.renderConfirm()}
       </div>
     `;
   }
