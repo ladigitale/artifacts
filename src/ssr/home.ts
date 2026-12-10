@@ -7,11 +7,8 @@
  * publiques des artefacts de la sélection (première étiquette = catégorie), lus par l'API. Rien n'est chargé ici.
  * Les deux scènes embarquées (pile de mots, aquarium) restent des cadres vides : le viewer les rend.
  */
-import {html} from "lit";
-import {render} from "@lit-labs/ssr";
-import {collectResult} from "@lit-labs/ssr/lib/render-result.js";
+import {html, type TemplateResult} from "lit";
 import {DEFAULT_SHOWCASE, pickShowcaseRecord, type Showcase} from "../app/featured";
-import {setEmbedApiBase} from "../app/cloud/api-base";
 import "../app/components/artifact-landing";
 
 /** `apiBase` : adresse de l'API (icônes des cartes), celle qui sert la page. */
@@ -34,9 +31,9 @@ function categoriesOf(cards: unknown): Map<string, string> {
   return out;
 }
 
-export async function renderLanding(input: HomeInput): Promise<string> {
-  if (typeof input?.apiBase === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(input.apiBase)) setEmbedApiBase(input.apiBase);
+/** Accueil avec la sélection publiée (l'état connecté vient du compte du serveur, voir `app.ts`). */
+export function landingTemplate(input: HomeInput): TemplateResult {
   const showcase = showcaseOf(input?.records);
   const categories = categoriesOf(input?.cards);
-  return collectResult(render(html`<artifact-landing .showcase=${showcase} .categories=${categories}></artifact-landing>`));
+  return html`<artifact-landing .showcase=${showcase} .categories=${categories}></artifact-landing>`;
 }

@@ -26,7 +26,8 @@ import {installServerIf} from "./server-if";
 import {installServerIcons, loadIcons, pendingIcons} from "./icons";
 import {resolveDataBindings} from "./data-bind";
 import {hasVisibleContent, stageIn} from "./visible";
-import {renderLanding, type HomeInput} from "./home";
+import type {HomeInput} from "./home";
+import {renderAppPage, type AppInput} from "./app";
 import {ART_FONTS_HREF, ART_FONTS_ID} from "../app/css/art";
 export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
@@ -130,11 +131,21 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   return {html: inert(html), view: view.id ?? ""};
 }
 
-/** HTML de l'accueil (`/`) avec la sélection de la vitrine (voir `home.ts`), ou `{skipped}` s'il est vide. */
-export async function renderHome(input: HomeInput): Promise<{html: string; head: string} | {skipped: string}> {
+/**
+ * HTML d'une page de l'app (`/`, `/demarrer`, `/admin…`, `/cloud…` : voir `app.ts`), ou `{skipped}` (page non
+ * rendue, rendu vide). `head` : lien des polices de l'accueil quand la page les utilise.
+ */
+export async function renderApp(input: AppInput): Promise<{html: string; head: string} | {skipped: string}> {
   resetConcordeServerState();
-  const html = await renderLanding(input ?? {});
-  if (!hasVisibleContent(html)) return {skipped: "empty"};
+  const page = await renderAppPage(input ?? {});
+  if (!page) return {skipped: "route"};
+  if (!hasVisibleContent(page.html)) return {skipped: "empty"};
   // Polices de l'accueil dès la première image (`ensureArtFonts` du viewer les trouve déjà là).
-  return {html: inert(html), head: `<link id="${ART_FONTS_ID}" rel="stylesheet" href="${ART_FONTS_HREF.replace(/&/g, "&amp;")}" />`};
+  const head = page.artFonts ? `<link id="${ART_FONTS_ID}" rel="stylesheet" href="${ART_FONTS_HREF.replace(/&/g, "&amp;")}" />` : "";
+  return {html: inert(page.html), head};
+}
+
+/** Accueil (`/`), entrée des déploiements d'avant `renderApp`. */
+export function renderHome(input: HomeInput): Promise<{html: string; head: string} | {skipped: string}> {
+  return renderApp({...(input ?? {}), path: "/"});
 }

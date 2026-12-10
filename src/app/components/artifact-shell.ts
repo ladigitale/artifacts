@@ -295,6 +295,11 @@ export class ArtifactShell extends LitElement {
     }
   }
 
+  protected firstUpdated(): void {
+    // Rendu serveur de la page (`data-ssr="app"`, main.ts) : le cadre est là, il peut laisser la place.
+    window.dispatchEvent(new Event("app-ready"));
+  }
+
   disconnectedCallback() {
     window.removeEventListener("popstate", this.sync);
     super.disconnectedCallback();

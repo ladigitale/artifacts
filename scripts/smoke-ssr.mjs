@@ -5,7 +5,7 @@
 import {pathToFileURL} from "node:url";
 import path from "node:path";
 
-const {renderArtifact, renderHome, visibleContent, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
+const {renderArtifact, renderHome, renderApp, visibleContent, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
 let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : " " + detail}`);
@@ -123,5 +123,16 @@ check("accueil : place de la pile gardée", /aspect-ratio:/.test(home.html ?? ""
 check("accueil : icônes de l'API servie", /https:\/\/api\.example\.test\/api\/public\/artifacts\/carte-a\/icon\.svg/.test(home.html ?? ""));
 const homeDefault = await renderHome({records: []});
 check("accueil : sélection par défaut", /Abysse/.test(text(homeDefault.html ?? "")));
+
+// Pages de l'app : état connecté d'après le cookie indicateur, cadre admin, pages non rendues.
+const homeIn = text((await renderApp({path: "/", account: "moi@exemple.fr", records: []})).html ?? "");
+check("app : accueil connecté", /Ouvrir la bibliothèque/.test(homeIn) && !/Se connecter/.test(homeIn), homeIn.slice(0, 200));
+const admin = await renderApp({path: "/admin", account: "moi@exemple.fr"});
+check("app : cadre admin avec le compte", /Bibliothèque/.test(text(admin.html ?? "")) && /moi@exemple\.fr/.test(admin.html ?? "") && /<ssr-artifact-loader/.test(admin.html ?? ""));
+check("app : admin sans compte non rendu", (await renderApp({path: "/admin"})).skipped === "route");
+check("app : démarrer", /trois étapes/.test(text((await renderApp({path: "/demarrer"})).html ?? "")));
+const evil = await renderApp({path: "/cloud", account: '<script>x</script>'});
+check("app : compte invalide ignoré", !/<script>x/.test(evil.html ?? "") && /Compte/.test(text(evil.html ?? "")));
+check("app : autre chemin non rendu", (await renderApp({path: "/inconnu/x"})).skipped === "route");
 
 process.exit(failed ? 1 : 0);
