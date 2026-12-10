@@ -108,20 +108,3 @@ export const artStyles = css`
     }
   }
 `;
-
-export const ART_FONTS_ID = "art-fonts";
-export const ART_FONTS_HREF =
-  "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Serif:ital@0;1&display=swap";
-
-/**
- * Sérif italique de ces pages, et grotesque du thème maison (Google Fonts, autorisé par la CSP). Déjà dans
- * <head> quand l'accueil a été rendu par le serveur (`renderHome`) : rien à ajouter.
- */
-export function ensureArtFonts(): void {
-  if (document.getElementById(ART_FONTS_ID)) return;
-  const link = document.createElement("link");
-  link.id = ART_FONTS_ID;
-  link.rel = "stylesheet";
-  link.href = ART_FONTS_HREF;
-  document.head.appendChild(link);
-}

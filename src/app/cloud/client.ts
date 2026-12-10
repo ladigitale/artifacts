@@ -6,6 +6,7 @@ import {
   type ArtifactsAccount,
 } from "./account";
 import {loadApiBaseUrl, normalizeApiBase} from "./api-base";
+import {storeOfflineData} from "../offline";
 import {standaloneArtifact, standaloneCollection, standaloneData} from "../standalone";
 
 export type ArtifactSummary = {
@@ -484,6 +485,29 @@ export function artifactSharePath(a: Pick<ArtifactSummary, "slug" | "url" | "vis
   return `/${a.slug}/`;
 }
 
+/**
+ * Document joint à la page par le serveur (`<script type="application/json" id="artifact-data">`, page d'artefact
+ * de l'API) : la lecture publique de la version en ligne, identique à `GET /public/artifacts/{slug}`, sans requête
+ * de plus après le JavaScript. Lu une fois (la navigation suivante redemande l'API), seulement pour le slug et la
+ * clé de lien de la page, sans brouillon et sans compte (`canWrite` dépend du compte). Copié pour le hors-ligne
+ * comme la réponse de l'API l'aurait été.
+ */
+function inlineArtifact(slug: string, linkToken: string | null, query: string): PublicArtifact | null {
+  if (typeof document === "undefined" || query.includes("draft=")) return null;
+  const el = document.getElementById("artifact-data");
+  if (!(el instanceof HTMLScriptElement) || el.type !== "application/json") return null;
+  el.remove();
+  if (el.dataset.slug !== slug || (el.dataset.k ?? "") !== (linkToken ?? "") || loadArtifactsAccount()) return null;
+  try {
+    const body = JSON.parse(el.textContent ?? "") as PublicArtifact;
+    if (!body || typeof body !== "object" || body.slug !== slug || !body.document) return null;
+    storeOfflineData(`${normalizeApiBase(loadApiBaseUrl())}/api/public/artifacts/${encodeURIComponent(slug)}${query}`, el.textContent ?? "");
+    return body;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPublicArtifact(
   slug: string,
   linkToken?: string | null,
@@ -497,6 +521,8 @@ export async function fetchPublicArtifact(
   // (update_artifact, promote_artifact) se voit dès le chargement suivant, même si le navigateur
   // garde une copie servie avec un `max-age`.
   const load = () => apiFetch<PublicArtifact>(`/public/artifacts/${encodeURIComponent(slug)}${q}`, {cache: "no-cache"});
+  const inline = inlineArtifact(slug, linkToken ?? null, q);
+  if (inline) return inline;
   // App autonome : l'artefact du fichier, ou sa version en ligne plus récente.
   const standalone = standaloneData();
   if (standalone && standalone.slug === slug) return standaloneArtifact(standalone, load);

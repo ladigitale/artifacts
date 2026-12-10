@@ -3,7 +3,7 @@ import "@supersoniks/concorde/icon";
 import {html, LitElement, nothing, svg, type SVGTemplateResult} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {uiStyles} from "../styles/ui";
-import {artStyles, ensureArtFonts} from "../css/art";
+import {artStyles} from "../css/art";
 import {landingStyles} from "../css/landing";
 import {loadArtifactsAccount} from "../cloud/account";
 import {cloudReturnUrl, tadaaaLoginUrl} from "../cloud/client";
@@ -53,7 +53,6 @@ export class ArtifactLanding extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.authed = !!loadArtifactsAccount();
-    ensureArtFonts();
     window.addEventListener("keydown", this.onKey);
     void loadShowcase().then(async (sc) => {
       if (sc && this.isConnected) this.showcase = sc;

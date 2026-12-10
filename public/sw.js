@@ -10,7 +10,8 @@
  * - jsDelivr, cdnjs (icônes) et Google Fonts (libs, icônes et polices versionnées) : cache d'abord.
  *
  * Messages de la page : `{type: "warm", urls}` met en cache des adresses du document (assets
- * d'une vue pas encore ouverte), `{type: "clear-data"}` vide les copies de l'API (déconnexion).
+ * d'une vue pas encore ouverte), `{type: "store", url, body}` garde une réponse de l'API déjà lue par la
+ * page (document joint à la page d'artefact), `{type: "clear-data"}` vide les copies de l'API (déconnexion).
  */
 const VERSION = "v3";
 const SHELL = `artifacts-shell-${VERSION}`;
@@ -161,6 +162,13 @@ self.addEventListener("message", (event) => {
   if (!msg || typeof msg !== "object") return;
   if (msg.type === "warm" && Array.isArray(msg.urls)) {
     event.waitUntil(warm(msg.urls.filter((u) => typeof u === "string")));
+  } else if (msg.type === "store" && typeof msg.url === "string" && typeof msg.body === "string") {
+    // Document joint à la page (lecture publique, sans brouillon) : même copie que sa requête à l'API.
+    const request = new Request(msg.url);
+    if (kindOf(request) === "data")
+      event.waitUntil(
+        put(DATA, request.url, new Response(msg.body, {headers: {"Content-Type": "application/json"}}))
+      );
   } else if (msg.type === "clear-data") {
     event.waitUntil(caches.delete(DATA));
   }
