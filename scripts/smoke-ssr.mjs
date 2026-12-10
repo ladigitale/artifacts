@@ -5,7 +5,7 @@
 import {pathToFileURL} from "node:url";
 import path from "node:path";
 
-const {renderArtifact, visibleContent, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
+const {renderArtifact, renderHome, visibleContent, iconUrl, safeSvg} = await import(pathToFileURL(path.resolve("dist/ssr/ssr.mjs")).href);
 let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : " " + detail}`);
@@ -109,5 +109,19 @@ check(
   "SVG dangereux refusé",
   ["<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<svg><a href="https://x">a</a></svg>', "<html></html>"].every((t) => safeSvg(t) === ""),
 );
+
+// Accueil : sélection publiée de la vitrine (ou celle par défaut), polices dans <head>, place des scènes gardée.
+const home = await renderHome({
+  records: [{id: "r1", data: {items: [{slug: "carte-a", title: "Carte A", blurb: "Première"}, {slug: "carte-b", title: "Carte B", kind: "Jeu"}], une: "carte-b"}}],
+  cards: [{slug: "carte-a", tags: [{name: "Outil"}]}],
+  apiBase: "https://api.example.test",
+});
+const homeText = text(home.html ?? "");
+check("accueil : vitrine publiée", /Carte A/.test(homeText) && /Carte B/.test(homeText) && /À la une/.test(homeText) && /Outil/.test(homeText), homeText.slice(0, 200));
+check("accueil : inerte, polices", !/<artifact-landing/.test(home.html ?? "") && /id="art-fonts"/.test(home.head ?? ""));
+check("accueil : place de la pile gardée", /aspect-ratio:/.test(home.html ?? ""));
+check("accueil : icônes de l'API servie", /https:\/\/api\.example\.test\/api\/public\/artifacts\/carte-a\/icon\.svg/.test(home.html ?? ""));
+const homeDefault = await renderHome({records: []});
+check("accueil : sélection par défaut", /Abysse/.test(text(homeDefault.html ?? "")));
 
 process.exit(failed ? 1 : 0);

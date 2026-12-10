@@ -55,13 +55,16 @@ export class ArtifactLanding extends LitElement {
     this.authed = !!loadArtifactsAccount();
     ensureArtFonts();
     window.addEventListener("keydown", this.onKey);
-    void loadShowcase().then((sc) => {
+    void loadShowcase().then(async (sc) => {
       if (sc && this.isConnected) this.showcase = sc;
       const slugs = this.showcase.items.filter((e) => !e.kind).map((e) => e.slug);
-      if (slugs.length)
-        void loadCategories(slugs).then((m) => {
-          if (this.isConnected) this.categories = m;
-        });
+      if (slugs.length) {
+        const m = await loadCategories(slugs);
+        if (this.isConnected) this.categories = m;
+      }
+      // Vitrine en place : le rendu serveur de l'accueil (`data-ssr="home"`, main.ts) peut laisser la place.
+      await this.updateComplete;
+      window.dispatchEvent(new Event("landing-ready"));
     });
   }
 
