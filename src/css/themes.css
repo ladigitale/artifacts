@@ -20,13 +20,21 @@ html[data-theme="lavande"],
 html[data-theme="encre"],
 html[data-theme="windows"],
 html[data-theme="affiche"] sonic-theme,
+html[data-theme="affiche"] ssr-sonic-theme,
 html[data-theme="default"] sonic-theme,
+html[data-theme="default"] ssr-sonic-theme,
 html[data-theme="matcha"] sonic-theme,
+html[data-theme="matcha"] ssr-sonic-theme,
 html[data-theme="bubblegum"] sonic-theme,
+html[data-theme="bubblegum"] ssr-sonic-theme,
 html[data-theme="cafe"] sonic-theme,
+html[data-theme="cafe"] ssr-sonic-theme,
 html[data-theme="lavande"] sonic-theme,
+html[data-theme="lavande"] ssr-sonic-theme,
 html[data-theme="encre"] sonic-theme,
-html[data-theme="windows"] sonic-theme {
+html[data-theme="encre"] ssr-sonic-theme,
+html[data-theme="windows"] sonic-theme,
+html[data-theme="windows"] ssr-sonic-theme {
   color-scheme: light;
   --sc-base: #fffdf7;
   --sc-base-content: #17130e;
@@ -75,13 +83,21 @@ html[data-theme="terminal"],
 html[data-theme="coraline"],
 html[data-theme="crepuscule"],
 html[data-theme="nuit"] sonic-theme,
+html[data-theme="nuit"] ssr-sonic-theme,
 html[data-theme="dark"] sonic-theme,
+html[data-theme="dark"] ssr-sonic-theme,
 html[data-theme="dracula"] sonic-theme,
+html[data-theme="dracula"] ssr-sonic-theme,
 html[data-theme="nord"] sonic-theme,
+html[data-theme="nord"] ssr-sonic-theme,
 html[data-theme="synthwave"] sonic-theme,
+html[data-theme="synthwave"] ssr-sonic-theme,
 html[data-theme="terminal"] sonic-theme,
+html[data-theme="terminal"] ssr-sonic-theme,
 html[data-theme="coraline"] sonic-theme,
-html[data-theme="crepuscule"] sonic-theme {
+html[data-theme="coraline"] ssr-sonic-theme,
+html[data-theme="crepuscule"] sonic-theme,
+html[data-theme="crepuscule"] ssr-sonic-theme {
   color-scheme: dark;
   --sc-base: #1d1813;
   --sc-base-content: #f6efe2;
@@ -122,7 +138,8 @@ html[data-theme="crepuscule"] sonic-theme {
 
 /* Citron — Jaune franc, encre, rose et turquoise */
 html[data-theme="citron"],
-html[data-theme="citron"] sonic-theme {
+html[data-theme="citron"] sonic-theme,
+html[data-theme="citron"] ssr-sonic-theme {
   color-scheme: light;
   --sc-base: #fffcea;
   --sc-base-content: #17130e;

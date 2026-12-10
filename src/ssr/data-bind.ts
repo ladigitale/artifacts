@@ -87,7 +87,13 @@ export function expandStates(node: Node, dataProvider: string): boolean {
   const templates = children.filter((c) => c && typeof c === "object" && (c.tagName ?? "").toLowerCase() === "template");
   if (!templates.length || templates.length !== children.length) return false;
   const dataPath = attr(attrs, "data-path");
-  let state = publisherAt(dataProvider, dataPath ? dataPath.split(".") : ["state"])?.get();
+  // Comme `States` : `data-path` lu dans le DataProvider, sinon l'attribut `state` (posé tel quel ou par `::state`,
+  // déjà résolu ici), sinon la clé `state` du DataProvider (propriétés assignées par `Subscriber`).
+  const own = Object.keys(attrs).find((k) => k.toLowerCase() === "state");
+  let state =
+    !dataPath && own !== undefined && attrs[own] !== "" && attrs[own] != null
+      ? attrs[own]
+      : publisherAt(dataProvider, dataPath ? dataPath.split(".") : ["state"])?.get();
   if (state == null || (typeof state === "object" && !Array.isArray(state))) state = "";
   const current = String(state);
   const inverted = Object.keys(attrs).some((k) => k.toLowerCase() === "inverted" && attrs[k] !== false);
@@ -135,7 +141,7 @@ export function resolveDataBindings(root: unknown): number {
     }
     if (DEFERRED.has(tag)) return;
     const own = attrs ? attr(attrs, "dataprovider") : null;
-    if (tag === "sonic-states" && (own ?? dataProvider)) expandStates(n, (own ?? dataProvider) as string);
+    if (tag === "sonic-states" && (own ?? dataProvider ?? (attrs && attr(attrs, "state")))) expandStates(n, own ?? dataProvider ?? "");
     walk(n.nodes, own ?? dataProvider);
   };
   walk((root as Node)?.nodes ?? root, null);

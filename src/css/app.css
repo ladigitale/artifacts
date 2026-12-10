@@ -55,6 +55,7 @@ body {
    sonic-router est dans <main> scrollable : pas de height:100% pour laisser
    le contenu grandir et activer le scroll global. */
 sonic-theme,
+ssr-sonic-theme,
 app-router-host,
 sonic-scope {
   display: block;
