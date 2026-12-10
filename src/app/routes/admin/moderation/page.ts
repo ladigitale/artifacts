@@ -1,6 +1,8 @@
 import {html} from "lit";
-import "../../../components/artifact-moderation-page";
+/** Chargé à l'ouverture de la page (bundle à part : rien de cette page dans celui des autres). */
+const load = () => import("../../../components/artifact-moderation-page");
 
 export default function ModerationPage() {
+  void load();
   return html`<artifact-moderation-page></artifact-moderation-page>`;
 }

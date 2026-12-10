@@ -3,7 +3,7 @@ import "@supersoniks/concorde/icon";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {uiStyles} from "../styles/ui";
-import {artStyles, ensureArtFonts} from "../css/art";
+import {artStyles} from "../css/art";
 import {loadArtifactsAccount, type ArtifactsAccount} from "../cloud/account";
 import {
   artifactSharePath,
@@ -448,7 +448,6 @@ export class ArtifactOnboarding extends LitElement {
       /* stockage indisponible */
     }
     this.account = loadArtifactsAccount();
-    ensureArtFonts();
     if (this.account) {
       void this.refresh();
       this.timer = setInterval(() => {

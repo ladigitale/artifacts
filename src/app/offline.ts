@@ -51,6 +51,11 @@ export function warmOfflineCache(urls: string[]): void {
   post({type: "warm", urls});
 }
 
+/** Réponse de l'API publique déjà en main (document joint à la page) : copiée comme si elle avait été lue. */
+export function storeOfflineData(url: string, body: string): void {
+  post({type: "store", url, body});
+}
+
 /** Déconnexion : les copies de l'API lues avec le compte ne restent pas sur l'appareil. */
 export function clearOfflineData(): void {
   post({type: "clear-data"});

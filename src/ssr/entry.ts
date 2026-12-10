@@ -12,6 +12,7 @@
  */
 import "@lit-labs/ssr/lib/install-global-dom-shim.js";
 import {render} from "@lit-labs/ssr";
+import {html} from "lit";
 import {collectResult} from "@lit-labs/ssr/lib/render-result.js";
 import {LitElementRenderer} from "@lit-labs/ssr/lib/lit-element-renderer.js";
 import {concordeSsrRenderOptions, resetConcordeServerState} from "@supersoniks/concorde/core/utils/ssr";
@@ -28,7 +29,7 @@ import {resolveDataBindings} from "./data-bind";
 import {hasVisibleContent, stageIn} from "./visible";
 import type {HomeInput} from "./home";
 import {renderAppPage, type AppInput} from "./app";
-import {ART_FONTS_HREF, ART_FONTS_ID} from "../app/css/art";
+import "../app/components/artifact-loader";
 export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
 
@@ -133,19 +134,27 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
 
 /**
  * HTML d'une page de l'app (`/`, `/demarrer`, `/admin…`, `/cloud…` : voir `app.ts`), ou `{skipped}` (page non
- * rendue, rendu vide). `head` : lien des polices de l'accueil quand la page les utilise.
+ * rendue, rendu vide). `head` reste vide : les polices de l'accueil sont servies par le site (base-fonts.css) ;
+ * le champ demeure pour les serveurs qui l'attendent.
  */
 export async function renderApp(input: AppInput): Promise<{html: string; head: string} | {skipped: string}> {
   resetConcordeServerState();
   const page = await renderAppPage(input ?? {});
   if (!page) return {skipped: "route"};
   if (!hasVisibleContent(page.html)) return {skipped: "empty"};
-  // Polices de l'accueil dès la première image (`ensureArtFonts` du viewer les trouve déjà là).
-  const head = page.artFonts ? `<link id="${ART_FONTS_ID}" rel="stylesheet" href="${ART_FONTS_HREF.replace(/&/g, "&amp;")}" />` : "";
-  return {html: inert(page.html), head};
+  return {html: inert(page.html), head: ""};
 }
 
 /** Accueil (`/`), entrée des déploiements d'avant `renderApp`. */
 export function renderHome(input: HomeInput): Promise<{html: string; head: string} | {skipped: string}> {
   return renderApp({...(input ?? {}), path: "/"});
+}
+
+/**
+ * Attente du viewer (`<artifact-loader>`, formes animées en CSS), pour les pages d'artefact que le serveur ne rend
+ * pas (scène, page dessinée par script, document trop lourd ou en échec) : la première image n'est plus vide.
+ */
+export async function renderLoader(): Promise<{html: string}> {
+  resetConcordeServerState();
+  return {html: inert(await collectResult(render(html`<artifact-loader></artifact-loader>`)))};
 }
