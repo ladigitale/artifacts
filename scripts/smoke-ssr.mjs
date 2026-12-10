@@ -127,6 +127,15 @@ check(
   stageIn('<sonic-shader style="position:absolute;left:0;top:0;width:60%;height:60%;transform:scale(1.6667);transform-origin:0 0"></sonic-shader>') === "sonic-shader" &&
     stageIn('<sonic-shader style="position:absolute;width:30%;height:30%;transform:scale(1.5)"></sonic-shader>') === null,
 );
+// Scène cachée au départ par un écran opaque avec du texte (accueil d'un outil, écran titre) : pas de saut.
+const paint = '<sonic-paint style="position:absolute;inset:0"></sonic-paint>';
+check(
+  "scène couverte par un écran = rendu serveur",
+  stageIn(paint + '<div style="position:absolute;inset:0;background:var(--sc-base)"><h1>Colle ta capture</h1></div>') === null &&
+    stageIn(paint + '<div style="position:absolute;inset:0;background:transparent"><h1>HUD</h1></div>') === "sonic-paint" &&
+    stageIn(paint + '<div style="position:absolute;inset:0;background:#000"></div>') === "sonic-paint" &&
+    stageIn('<div style="position:absolute;inset:0;background:#000"><h1>Titre</h1></div>' + paint) === "sonic-paint",
+);
 // Textes tirés de `data.transforms` (JSONata sans source), comme le viewer.
 const fromTransforms = await renderArtifact({
   ...doc([{tagName: "h1", nodes: [{tagName: "sonic-value", attributes: {dataProvider: "t0", key: "titre"}}]}]),
