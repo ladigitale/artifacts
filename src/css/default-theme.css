@@ -31,9 +31,8 @@
   --sc-warning-content: #1c1100;
   --sc-danger: #c62a1f;
   --sc-danger-content: #ffffff;
-  --sc-rounded: 0.9rem;
-  --sc-btn-rounded: 9999px;
-  --sc-border-width: 2px;
+  --sc-rounded: 0.375rem;
+  --sc-border-width: 1px;
   --sc-font-family-base: "DM Sans", ui-sans-serif, sans-serif;
   --sc-font-family-headings: "Bricolage Grotesque", ui-sans-serif, sans-serif;
   --sc-headings-font-family: var(--sc-font-family-headings);

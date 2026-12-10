@@ -57,9 +57,8 @@ html[data-theme="windows"] sonic-theme {
   --sc-warning-content: #1c1100;
   --sc-danger: #c62a1f;
   --sc-danger-content: #ffffff;
-  --sc-rounded: 0.9rem;
-  --sc-btn-rounded: 9999px;
-  --sc-border-width: 2px;
+  --sc-rounded: 0.375rem;
+  --sc-border-width: 1px;
   --sc-font-family-base: "DM Sans", ui-sans-serif, sans-serif;
   --sc-font-family-headings: "Bricolage Grotesque", ui-sans-serif, sans-serif;
   --sc-headings-font-family: var(--sc-font-family-headings);
@@ -112,9 +111,8 @@ html[data-theme="crepuscule"] sonic-theme {
   --sc-warning-content: #221300;
   --sc-danger: #ff7a6b;
   --sc-danger-content: #2a0702;
-  --sc-rounded: 0.9rem;
-  --sc-btn-rounded: 9999px;
-  --sc-border-width: 2px;
+  --sc-rounded: 0.375rem;
+  --sc-border-width: 1px;
   --sc-font-family-base: "DM Sans", ui-sans-serif, sans-serif;
   --sc-font-family-headings: "Bricolage Grotesque", ui-sans-serif, sans-serif;
   --sc-headings-font-family: var(--sc-font-family-headings);
@@ -153,9 +151,8 @@ html[data-theme="citron"] sonic-theme {
   --sc-warning-content: #1c1100;
   --sc-danger: #b8231a;
   --sc-danger-content: #ffffff;
-  --sc-rounded: 0.9rem;
-  --sc-btn-rounded: 9999px;
-  --sc-border-width: 2px;
+  --sc-rounded: 0.375rem;
+  --sc-border-width: 1px;
   --sc-font-family-base: "DM Sans", ui-sans-serif, sans-serif;
   --sc-font-family-headings: "Bricolage Grotesque", ui-sans-serif, sans-serif;
   --sc-headings-font-family: var(--sc-font-family-headings);

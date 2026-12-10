@@ -25,7 +25,10 @@ export const artStyles = css`
     --art-on-deco-2: var(--sc-deco-content, var(--sc-info-content));
     --art-on-deco-3: var(--sc-deco-content, var(--sc-warning-content));
     --art-on-deco-4: var(--sc-deco-content, var(--sc-success-content));
-    --art-round: calc(var(--sc-rounded, 0.5rem) * 1.6);
+    /* Habillage maison de l'accueil : formes rondes et gros trait, indépendants de l'arrondi des thèmes (sobre dans l'outil). */
+    --art-round: 1.4rem;
+    --sc-btn-rounded: 9999px;
+    --sc-border-width: 2px;
     --art-blob: 58% 42% 55% 45% / 46% 56% 44% 54%;
     --art-edge: 2px solid var(--art-ink);
     --art-hard: 6px 6px 0 var(--art-ink);
