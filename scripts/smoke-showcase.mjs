@@ -131,8 +131,8 @@ vitrineAccess = true;
 // Admin sans être super admin (pas dans OPS_DEPLOY_USERS) : la vitrine lui est ouverte, pas la modération.
 await admin.goto(`${origin}/admin/vitrine`);
 await wait(admin, 1800);
-const menu = (await all(admin, "a.menu-item")).map((a) => a.text).join(" | ");
-check("menu : lien vitrine pour un admin, pas de modération", menu.includes("Vitrine de l’accueil") && !menu.includes("Modération"), menu);
+const menu = (await all(admin, "sonic-menu-item")).map((a) => a.text).join(" | ");
+check("navigation : lien vitrine pour un admin, pas de modération", menu.includes("Vitrine de l’accueil") && !menu.includes("Modération"), menu);
 const selected = () => all(admin, "section[aria-labelledby=sel-title] li.row");
 const catalogue = () => all(admin, "section[aria-labelledby=all-title] li.row");
 let sel = await selected();
