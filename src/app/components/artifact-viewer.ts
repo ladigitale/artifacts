@@ -47,6 +47,7 @@ import {dp, set} from "@supersoniks/concorde/utils";
 import DataBindObserver from "@supersoniks/concorde/core/utils/DataBindObserver";
 import tailwind from "../../css/tailwind";
 import {pageFrame, paddingClass} from "../page-frame";
+import {frameStyle} from "../page-palette";
 
 /** Une vue porte soit `root` (descripteur SDUI), soit `a2ui` (messages A2UI v0.9). */
 type ViewDef = {
@@ -1676,7 +1677,7 @@ export class ArtifactViewer extends LitElement {
     const views = (doc.views ?? []).filter((v) => v.hidden !== true);
     const frame = pageFrame(doc);
     return html`
-      <div class="artifact-bare flex flex-col min-h-full" style=${frame.background ? `background:${frame.background}` : nothing}>
+      <div class="artifact-bare flex flex-col min-h-full" style=${frameStyle(doc, frame.background) || nothing}>
         ${this.data.draft
           ? html`<p class="m-0 px-3 py-1 text-sm print:hidden" role="status" style="background: color-mix(in srgb, var(--sc-warning, #d90) 25%, transparent)">
               Brouillon — non publié (visible par les membres seulement).

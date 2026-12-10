@@ -32,6 +32,7 @@ import type {HomeInput} from "./home";
 import {renderAppPage, type AppInput} from "./app";
 import "../app/components/artifact-loader";
 import {fontHead} from "../app/doc-fonts";
+import {frameStyle, pagePalette} from "../app/page-palette";
 import {pageFrame, paddingClass} from "../app/page-frame";
 export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
@@ -82,7 +83,9 @@ type ViewDef = {id?: string; title?: unknown; hidden?: unknown; root?: unknown; 
 type Doc = {data?: {stores?: Record<string, StoreDef>; transforms?: TransformMap}; views?: ViewDef[]; defaultView?: string; page?: {ssr?: unknown; padding?: unknown}};
 
 /** `head` : polices du document pour <head> (`fontHead`), données même sans rendu (le viewer en aura besoin). */
-export type SsrResult = {html: string; view: string; head: string} | {skipped: string; head?: string};
+/** `palette` : fond et encre de la page (`page-palette`), pour la page servie (fond de `:root`, cache de chargement). */
+type Palette = {bg: string; ink: string} | null;
+export type SsrResult = {html: string; view: string; head: string; palette: Palette} | {skipped: string; head?: string; palette?: Palette};
 
 
 function initialState(def: StoreDef): unknown {
@@ -112,11 +115,13 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   if (!doc || typeof doc !== "object") return {skipped: "document"};
   if (guardDocument(doc).length) return {skipped: "guard"};
   const head = fontHead(doc);
+  const pal = pagePalette(doc);
+  const palette = pal ? {bg: pal.bg, ink: pal.ink} : null;
   const views = Array.isArray(doc.views) ? doc.views : [];
   const view = views.find((v) => v?.id === doc.defaultView) ?? views[0];
-  if (!view || Array.isArray(view.a2ui) || !view.root || typeof view.root !== "object") return {skipped: "view", head};
+  if (!view || Array.isArray(view.a2ui) || !view.root || typeof view.root !== "object") return {skipped: "view", head, palette};
 
-  if (doc.page?.ssr === false) return {skipped: "page", head};
+  if (doc.page?.ssr === false) return {skipped: "page", head, palette};
 
   resetConcordeServerState();
   for (const [id, def] of Object.entries(doc.data?.stores ?? {})) {
@@ -135,11 +140,11 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   let html = await draw();
   // Rendu serveur ou chargement du viewer : `page.ssr` du document, sinon pas de rendu serveur pour une vue
   // dont une scène dessinée dans le navigateur (canvas, 3D, carte, vidéo, Markdown…) remplit l'écran.
-  if (doc.page?.ssr !== true && stageIn(html, String(doc.page?.padding ?? "normal"))) return {skipped: "stage", head};
+  if (doc.page?.ssr !== true && stageIn(html, String(doc.page?.padding ?? "normal"))) return {skipped: "stage", head, palette};
   // Icônes relevées au premier rendu : chargées, puis placées en ligne par un second rendu.
   if (pendingIcons() && (await loadIcons())) html = await draw();
-  if (!hasVisibleContent(html)) return {skipped: "empty", head};
-  return {html: inert(await framed(doc, views, view.id ?? "", html)), view: view.id ?? "", head};
+  if (!hasVisibleContent(html)) return {skipped: "empty", head, palette};
+  return {html: inert(await framed(doc, views, view.id ?? "", html)), view: view.id ?? "", head, palette};
 }
 
 /**
@@ -165,7 +170,8 @@ async function framed(doc: Doc, views: ViewDef[], current: string, view: string)
           </nav>`),
         )
       : "";
-  const bg = frame.background ? ` style="background:${frame.background.replace(/"/g, "")}"` : "";
+  const style = frameStyle(doc, frame.background).replace(/"/g, "");
+  const bg = style ? ` style="${style}"` : "";
   return `<div class="artifact-bare flex flex-col min-h-full"${bg}>${nav}<div class="artifact-sdui flex-1 min-h-[12rem] ${paddingClass(frame.padding)}">${view}</div></div>`;
 }
 
