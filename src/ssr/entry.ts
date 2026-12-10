@@ -33,6 +33,8 @@ import {renderAppPage, type AppInput} from "./app";
 import "../app/components/artifact-loader";
 import {fontHead} from "../app/doc-fonts";
 import {frameStyle, pagePalette} from "../app/page-palette";
+import {applyClientDefaults} from "./client-defaults";
+import {formLayouts, hostStyles, renameStyleTags, reserveHeights} from "./fidelity";
 import {pageFrame, paddingClass} from "../app/page-frame";
 export {visibleContent, stageIn} from "./visible";
 export {iconUrl, safeSvg} from "./icons";
@@ -102,10 +104,10 @@ function initialState(def: StoreDef): unknown {
  * du rendu (Concorde, puis creative-stack quand ses addons se chargent) s'activeraient dans la page, en
  * double et hors de l'espace de noms du viewer, et l'observateur `data-bind` de Concorde lierait ses
  * attributs. Les balises à tiret deviennent `ssr-<nom>` (jamais définies : le Declarative Shadow DOM
- * s'affiche pareil) et `data-bind` devient `data-ssr-bind`.
+ * s.affiche pareil) et `data-bind` devient `data-ssr-bind` ; les styles et `sonic-form-layout` suivent (`fidelity.ts`).
  */
 export function inert(html: string): string {
-  return html
+  return renameStyleTags(reserveHeights(formLayouts(html)))
     .replace(/<(\/?)([a-z][a-z0-9]*-[a-z0-9._-]*)(?=[\s/>])/gi, "<$1ssr-$2")
     .replace(/(\s)data-bind(?=[\s=/>])/g, "$1data-ssr-bind");
 }
@@ -128,6 +130,7 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
     if (!def || typeof def !== "object") continue;
     PublisherManager.get(def.dataProvider || id).set(initialState(def));
   }
+  seedViewStores(view.root, new Set(Object.entries(doc.data?.stores ?? {}).map(([id, d]) => d?.dataProvider || id)));
   // `data.transforms` (textes, tables calculées) comme `publishTransforms` du viewer ; sans les sources, lues
   // dans le navigateur : une transform qui en dépend ne donne rien ici et reste au viewer.
   for (const [name, value] of Object.entries(await applySafeTransforms({}, doc.data?.transforms))) {
@@ -136,6 +139,7 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   PublisherManager.get(VIEW_DP).set({view: view.id ?? ""});
   await runDerivations(collectDerivations(view.root));
   resolveDataBindings(view.root);
+  applyClientDefaults(view.root);
   const draw = () => collectResult(render(sduiToTemplate(view.root as never, {profile: "safe"})));
   let html = await draw();
   // Rendu serveur ou chargement du viewer : `page.ssr` du document, sinon pas de rendu serveur pour une vue
@@ -144,7 +148,50 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
   // Icônes relevées au premier rendu : chargées, puis placées en ligne par un second rendu.
   if (pendingIcons() && (await loadIcons())) html = await draw();
   if (!hasVisibleContent(html)) return {skipped: "empty", head, palette};
-  return {html: inert(await framed(doc, views, view.id ?? "", html)), view: view.id ?? "", head, palette};
+  return {html: inert(await themed(await framed(doc, views, view.id ?? "", html))), view: view.id ?? "", head, palette};
+}
+
+/**
+ * `sonic-store` posés dans la vue (`id`, `initial` JSON) : leur état initial publié comme ceux de `data.stores`,
+ * pour que les `sonic-value` et liaisons qui les lisent s'affichent déjà (« 0 », « — »…). Un store de
+ * `data.stores` du même nom garde le sien ; listes et templates restent au viewer.
+ */
+function seedViewStores(root: unknown, declared: Set<string>): void {
+  let seen = 0;
+  const walk = (node: unknown): void => {
+    if (seen++ > 20_000 || !node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    const n = node as {tagName?: unknown; attributes?: Record<string, unknown>; nodes?: unknown};
+    const tag = typeof n.tagName === "string" ? n.tagName.toLowerCase() : "";
+    if (tag === "template" || tag === "sonic-list") return;
+    const attrs = n.attributes && typeof n.attributes === "object" ? n.attributes : {};
+    const id = attrs.id;
+    if (tag === "sonic-store" && typeof id === "string" && id && !declared.has(id)) {
+      let initial: unknown = attrs.initial;
+      if (typeof initial === "string") {
+        try {
+          initial = JSON.parse(initial);
+        } catch {
+          initial = undefined;
+        }
+      }
+      if (initial !== undefined && initial !== null) PublisherManager.get(id).set(initial);
+    }
+    walk(n.nodes);
+  };
+  walk((root as {nodes?: unknown})?.nodes ?? root);
+}
+
+/**
+ * `<sonic-theme background color font>` autour du rendu, comme dans `index.html` : ses variables de base (bordures,
+ * arrondis, hauteur des champs, ombres : `coreVariables` de Concorde) ne sont définies que là. Sans lui, fieldsets,
+ * champs et boutons du rendu serveur perdent bordures et arrondis puis sautent quand le viewer les remplace. Les
+ * thèmes de l'app (`themes.css`) visent aussi `ssr-sonic-theme`.
+ */
+async function themed(inner: string): Promise<string> {
+  const theme = await collectResult(render(html`<sonic-theme background color font></sonic-theme>`));
+  const end = theme.lastIndexOf("</sonic-theme>");
+  return end < 0 ? hostStyles() + inner : theme.slice(0, end) + hostStyles() + inner + theme.slice(end);
 }
 
 /**
@@ -185,7 +232,7 @@ export async function renderApp(input: AppInput): Promise<{html: string; head: s
   const page = await renderAppPage(input ?? {});
   if (!page) return {skipped: "route"};
   if (!hasVisibleContent(page.html)) return {skipped: "empty"};
-  return {html: inert(page.html), head: ""};
+  return {html: inert(await themed(page.html)), head: ""};
 }
 
 /** Accueil (`/`), entrée des déploiements d'avant `renderApp`. */

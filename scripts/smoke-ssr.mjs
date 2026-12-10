@@ -156,7 +156,9 @@ const multi = await renderArtifact({
 const tabs = multi.html ?? "";
 check(
   "cadre du viewer : onglets, vue active, marges",
-  /^<div class="artifact-bare[^"]*"><!--[^>]*--><nav class="artifact-nav/.test(tabs) &&
+  /^<!--[^>]*--><ssr-sonic-theme\s[^>]*background[^>]*><template shadowroot/.test(tabs) &&
+    /<style data-ssr-hosts>[^<]*ssr-sonic-store[^<]*\{display:contents\}/.test(tabs) &&
+    /<div class="artifact-bare[^"]*"><!--[^>]*--><nav class="artifact-nav/.test(tabs) &&
     (tabs.match(/<ssr-sonic-menu-item\s[^>]*value=[^>]*>/g) ?? []).map((t) => `${/value="(\w+)"/.exec(t)?.[1]}:${/\sactive[\s>=]/.test(t)}:${/variant="ghost"/.test(t)}`).join() === "main:true:true,deux:false:true" &&
     /class="artifact-sdui flex-1 min-h-\[12rem\] p-3 sm:p-4"/.test(tabs),
   tabs.slice(0, 300),
@@ -179,13 +181,53 @@ check(
   JSON.stringify(dark.palette),
 );
 const own = await renderArtifact(wrap("min-height:100vh;background:#121416;--sc-base-content:#eee"));
-check("palette : jetons de l'auteur gardés", own.palette?.bg === "#121416" && !/--sc-base:/.test(own.html ?? ""));
+const bare = (r) => /<div class="artifact-bare[^"]*"(?: style="([^"]*)")?/.exec(r.html ?? "")?.[1] ?? "";
+check("palette : jetons de l'auteur gardés", own.palette?.bg === "#121416" && !/--sc-base:/.test(bare(own)));
 const card = await renderArtifact(wrap("background:#222;border-radius:12px;max-width:30rem", [{tagName: "p", textContent: "Pied"}]));
-check("palette : une carte ne colore pas la page", card.palette === null && !/--sc-base:/.test(card.html ?? ""));
+check("palette : une carte ne colore pas la page", card.palette === null && !/--sc-base:/.test(bare(card)));
 const themed = await renderArtifact(wrap("min-height:100vh;background:var(--sc-base-100)"));
 check("palette : fond du thème ignoré", themed.palette === null);
 const pageBg = await renderArtifact({...doc([{tagName: "p", textContent: "Salut"}]), page: {background: "#0b1a10"}});
 check("palette : page.background", pageBg.palette?.bg === "#0b1a10" && pageBg.palette?.ink === "#f2efe8" && /--sc-base-50:color-mix/.test(pageBg.html ?? ""));
+// Fidélité au viewer : valeurs posées par Concorde au branchement, stores de la vue, composants sans rendu.
+const fid = await renderArtifact({
+  capabilities: ["microphone"],
+  ...doc(
+    [
+      {tagName: "sonic-store", attributes: {id: "notes", initial: '{"ordre":"—","n":0}'}},
+      {tagName: "div", attributes: {style: "display:flex;gap:12px"}, nodes: [
+        {tagName: "sonic-listen", attributes: {target: "notes"}},
+        {tagName: "sonic-value", attributes: {dataProvider: "notes", key: "ordre"}},
+      ]},
+      {tagName: "sonic-menu", attributes: {direction: "row", size: "sm"}, nodes: [
+        {tagName: "sonic-menu-item", attributes: {formDataProvider: "choix", name: "lieu", value: "a", radio: true}, textContent: "A"},
+        {tagName: "sonic-menu-item", attributes: {formDataProvider: "choix", name: "lieu", value: "b", radio: true}, textContent: "B"},
+      ]},
+      {tagName: "sonic-fieldset", nodes: [{tagName: "sonic-legend", attributes: {label: "Légende"}}, {tagName: "sonic-form-layout", nodes: [
+        {tagName: "sonic-input", attributes: {name: "x", label: "X"}},
+        {tagName: "sonic-input", attributes: {name: "y", label: "Y"}},
+      ]}, {tagName: "sonic-form-layout", nodes: [{tagName: "sonic-input", attributes: {name: "z", label: "Z"}}]}]},
+      {tagName: "sonic-graph", attributes: {height: "440", dataProvider: "notes"}},
+      {tagName: "sonic-group", nodes: [
+        {tagName: "sonic-button", textContent: "1"},
+        {tagName: "sonic-button", textContent: "2"},
+        {tagName: "sonic-button", textContent: "3"},
+      ]},
+      {tagName: "sonic-input", attributes: {formDataProvider: "choix", name: "n", label: "N"}},
+    ],
+    {choix: {initial: {lieu: "b", n: 4}, reducer: "$state"}},
+  ),
+});
+const fh = fid.html ?? "";
+const items = (fh.match(/<ssr-sonic-menu-item\s[^>]*value=[^>]*>/g) ?? []).map((t) => `${/value="(\w)"/.exec(t)?.[1]}:${/\sactive[\s>=]/.test(t)}:${/variant="ghost"/.test(t)}:${/size="sm"/.test(t)}:${/shape="default"/.test(t)}`);
+check("fidélité : items de menu (ghost, taille du menu, choix actif)", items.join() === "a:false:true:true:true,b:true:true:true:true", items.join());
+check("fidélité : store de la vue publié", /—/.test(text(fh)));
+check("fidélité : styles des shadow roots renommés", /::slotted\(ssr-sonic-legend\)/.test(fh) && !/::slotted\(sonic-legend\)/.test(fh));
+check("fidélité : form-layout deux colonnes en CSS, un seul champ marqué", /@container \(min-width:441px\)/.test(fh) && (fh.match(/one-form-element/g) ?? []).length >= 2 && /<div class="[^"]*one-form-element/.test(fh));
+const grp = (fh.match(/<ssr-sonic-button\s[^>]*style="([^"]*)"/g) ?? []).map((t) => (t.match(/rounded-(\w\w):0/g) ?? []).map((x) => x.slice(8, 10)).join(""));
+check("fidélité : sonic-group arrondis intérieurs", grp.join() === "trbr,trbrtlbl,tlbl", grp.join());
+check("fidélité : valeur d'un champ lue dans son formDataProvider", /<ssr-sonic-input\s[^>]*value="4"/.test(fh));
+check("fidélité : hauteur réservée d'un composant dessiné", /<ssr-sonic-graph[^>]*style="display:block;min-height:440px;"/.test(fh));
 const loader = await renderLoader();
 check("attente : <artifact-loader> inerte", /^(?:<!--[^>]*-->)?<ssr-artifact-loader><template shadowroot/.test(loader.html) && /role="status"/.test(loader.html));
 const homeDefault = await renderHome({records: []});
