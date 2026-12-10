@@ -170,6 +170,22 @@ check(
 );
 check("une vue seule : pas de barre", !/artifact-nav/.test(fromTransforms.html ?? "") && /artifact-sdui/.test(fromTransforms.html ?? ""));
 check("polices aussi sans rendu (scène)", (await renderArtifact({...doc([{tagName: "sonic-paint", attributes: {style: "position:absolute;inset:0"}}]), fonts: ["Newsreader"]})).head?.includes("Newsreader") === true);
+// Palette de page : un conteneur de page sombre sans jetons reçoit des jetons de zone (texte et composants lisibles).
+const wrap = (style, extra = []) => doc([{tagName: "div", attributes: {style}, nodes: [{tagName: "p", textContent: "Bonjour"}]}, ...extra]);
+const dark = await renderArtifact(wrap("min-height:100vh;background:#121416;color:#e8e8e3"));
+check(
+  "palette : jetons de zone d'un fond sombre",
+  dark.palette?.bg === "#121416" && dark.palette?.ink === "#e8e8e3" && /--sc-base:#121416;--sc-base-content:#e8e8e3/.test(dark.html ?? ""),
+  JSON.stringify(dark.palette),
+);
+const own = await renderArtifact(wrap("min-height:100vh;background:#121416;--sc-base-content:#eee"));
+check("palette : jetons de l'auteur gardés", own.palette?.bg === "#121416" && !/--sc-base:/.test(own.html ?? ""));
+const card = await renderArtifact(wrap("background:#222;border-radius:12px;max-width:30rem", [{tagName: "p", textContent: "Pied"}]));
+check("palette : une carte ne colore pas la page", card.palette === null && !/--sc-base:/.test(card.html ?? ""));
+const themed = await renderArtifact(wrap("min-height:100vh;background:var(--sc-base-100)"));
+check("palette : fond du thème ignoré", themed.palette === null);
+const pageBg = await renderArtifact({...doc([{tagName: "p", textContent: "Salut"}]), page: {background: "#0b1a10"}});
+check("palette : page.background", pageBg.palette?.bg === "#0b1a10" && pageBg.palette?.ink === "#f2efe8" && /--sc-base-50:color-mix/.test(pageBg.html ?? ""));
 const loader = await renderLoader();
 check("attente : <artifact-loader> inerte", /^(?:<!--[^>]*-->)?<ssr-artifact-loader><template shadowroot/.test(loader.html) && /role="status"/.test(loader.html));
 const homeDefault = await renderHome({records: []});
