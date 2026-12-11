@@ -57,6 +57,14 @@ export class ArtifactFilterBar extends LitElement {
   @property({type: String}) searchName = "q";
   @property({type: String}) searchPlaceholder = "Rechercher…";
   @property({attribute: false}) selects: FilterSelectConfig[] = [];
+  /** Valeur initiale du champ (pages qui ne passent pas par un DataProvider de formulaire). */
+  @property({type: String}) searchValue = "";
+
+  /** `search-change` : pour les pages qui gèrent la recherche elles-mêmes (le DataProvider reste écrit). */
+  private onSearch = (e: Event) => {
+    const value = String((e.currentTarget as {value?: unknown} | null)?.value ?? "");
+    this.dispatchEvent(new CustomEvent("search-change", {detail: {value}, bubbles: true, composed: true}));
+  };
 
   private choose(e: Event, name: string, value: string) {
     hidePop(e);
@@ -119,6 +127,8 @@ export class ArtifactFilterBar extends LitElement {
           type="search"
           size="sm"
           placeholder=${this.searchPlaceholder}
+          .value=${this.searchValue}
+          @input=${this.onSearch}
         >
           <sonic-icon
             slot="prefix"

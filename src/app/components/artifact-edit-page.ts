@@ -1,6 +1,10 @@
 import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/icon";
 import "@supersoniks/concorde/input";
+import "@supersoniks/concorde/textarea";
+import "@supersoniks/concorde/form-layout";
+import "@supersoniks/concorde/group";
+import "@supersoniks/concorde/tooltip";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, property, state} from "lit/decorators.js";
 import {dp, set} from "@supersoniks/concorde/utils";
@@ -16,6 +20,8 @@ import {loadArtifactsAccount} from "../cloud/account";
 import {explainFetchError, loadApiBaseUrl} from "../cloud/api-base";
 import {navigate} from "../navigate";
 import {SonicToast} from "@supersoniks/concorde/toast";
+
+const VIS_ICONS: Record<string, string> = {public: "globe", link: "link", private: "lock"};
 
 const editStyles = css`
   .layout {
@@ -36,45 +42,10 @@ const editStyles = css`
     color: var(--ui-muted);
     font-size: var(--ui-fs-sm);
   }
-  .choices {
-    display: grid;
-    gap: var(--ui-2);
-    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  }
-  .choice {
+  .vis {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    min-height: 3.5rem;
-    padding: var(--ui-3);
-    border: 1px solid var(--ui-line-strong);
-    border-radius: var(--ui-radius);
-    background: var(--sc-base);
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s;
-  }
-  .choice:hover {
-    background: var(--ui-hover);
-  }
-  .choice[aria-checked="true"] {
-    background: var(--ui-selected);
-    border-color: var(--sc-primary);
-    box-shadow: inset 0 0 0 1px var(--sc-primary);
-  }
-  .choice-title {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--ui-1);
-    font-size: var(--ui-fs-sm);
-    font-weight: 600;
-  }
-  .choice-hint {
-    color: var(--ui-muted);
-    font-size: var(--ui-fs-xs);
+    gap: var(--ui-2);
   }
   .snippet {
     margin: 0;
@@ -162,7 +133,6 @@ export class ArtifactEditPage extends LitElement {
   @state() private copied = false;
   /** Export de l'app autonome en cours : étape affichée dans le bouton. */
   @state() private exporting = "";
-  @state() private saved = false;
   @state() private heading = "";
   @state() private updatedAt = "";
   /** Photographie du formulaire à l'ouverture : sert à savoir s'il y a quelque chose à enregistrer. */
@@ -206,10 +176,6 @@ export class ArtifactEditPage extends LitElement {
     }
   }
 
-  private setVisibility(value: string) {
-    set(artifactEditFormKey, {...emptyArtifactEditForm(), ...(this.form ?? {}), visibility: value});
-  }
-
   private dirty(): boolean {
     const f = this.form;
     if (!f) return false;
@@ -230,7 +196,6 @@ export class ArtifactEditPage extends LitElement {
     const form = dp(artifactEditFormKey).get() as ArtifactEditForm | undefined;
     if (!form || !this.artifactId) return;
     this.saving = true;
-    this.saved = false;
     this.error = "";
     try {
       const updated = await patchArtifact(this.artifactId, {
@@ -243,7 +208,7 @@ export class ArtifactEditPage extends LitElement {
       navigate(`/admin/${updated.slug}/edit`);
       this.slug = updated.slug;
       await this.load();
-      this.saved = true;
+      SonicToast.add({text: "Modifications enregistrées.", status: "success"});
     } catch (err) {
       this.error = explainFetchError(err, loadApiBaseUrl());
     } finally {
@@ -439,60 +404,34 @@ export class ArtifactEditPage extends LitElement {
               <span class="grow">${this.error}</span>
             </div>`
           : nothing}
-        ${this.saved && !dirty
-          ? html`<div class="notice" data-tone="success" role="status">
-              <sonic-icon library="custom" name="check" size="sm"></sonic-icon>
-              <span class="grow">Modifications enregistrées.</span>
-            </div>`
-          : nothing}
 
         <div class="layout">
           <form class="panel panel-pad form" @submit=${(e: Event) => this.save(e)} novalidate>
-            <label class="field">
-              <span class="label">Titre</span>
-              <sonic-input name="title" required></sonic-input>
-            </label>
-            <label class="field">
-              <span class="label">Description</span>
-              <sonic-input name="description" type="textarea" rows="3"></sonic-input>
-              <span class="hint">Affichée dans la bibliothèque et à la recherche.</span>
-            </label>
-            <label class="field">
-              <span class="label">Catégories (la première s’affiche sur les cartes)</span>
-              <sonic-input name="tags" placeholder="Jeu, 3D"></sonic-input>
-            </label>
-            <label class="field">
-              <span class="label">Slug</span>
-              <sonic-input name="slug" required></sonic-input>
-              <span class="hint">
-                Adresse : <code>/${this.form?.slug || this.slug}</code>. Si vous le changez, l’ancien lien
-                ne mène plus à l’artefact.
-              </span>
-            </label>
-            <fieldset class="field">
-              <legend class="label">Visibilité</legend>
-              <div class="choices" role="radiogroup" aria-label="Visibilité">
+            <sonic-form-layout>
+              <sonic-input name="title" label="Titre" required></sonic-input>
+              <sonic-textarea name="description" label="Description" rows="3"></sonic-textarea>
+              <sonic-input name="tags" label="Catégories" placeholder="Jeu, 3D"></sonic-input>
+              <sonic-input name="slug" label="Adresse" required><span slot="prefix">/</span></sonic-input>
+            </sonic-form-layout>
+            ${this.form?.slug && this.form.slug !== this.slug
+              ? html`<div class="notice" data-tone="warning" role="status">
+                  <sonic-icon library="custom" name="warning-triangle" size="sm"></sonic-icon>
+                  <span class="grow">L’ancienne adresse <code>/${this.slug}</code> ne mènera plus à l’artefact.</span>
+                </div>`
+              : nothing}
+            <div class="vis">
+              <span class="label" id="vis-label">Visibilité</span>
+              <sonic-group role="radiogroup" aria-labelledby="vis-label">
                 ${(["public", "link", "private"] as const).map(
-                  (k) => html`
-                    <button
-                      type="button"
-                      role="radio"
-                      class="choice"
-                      aria-checked=${this.form?.visibility === k ? "true" : "false"}
-                      @click=${() => this.setVisibility(k)}
-                    >
-                      <span class="choice-title">
-                        ${VISIBILITY_LABELS[k].label}
-                        ${this.form?.visibility === k
-                          ? html`<sonic-icon library="custom" name="check" size="xs"></sonic-icon>`
-                          : nothing}
-                      </span>
-                      <span class="choice-hint">${VISIBILITY_LABELS[k].hint}</span>
-                    </button>
-                  `,
+                  (k) => html`<sonic-tooltip label=${VISIBILITY_LABELS[k].hint}>
+                    <sonic-button radio name="visibility" value=${k} size="sm" variant="outline">
+                      <sonic-icon slot="prefix" library="custom" name=${VIS_ICONS[k]} size="sm"></sonic-icon>
+                      ${VISIBILITY_LABELS[k].label}
+                    </sonic-button>
+                  </sonic-tooltip>`,
                 )}
-              </div>
-            </fieldset>
+              </sonic-group>
+            </div>
             <div class="form-actions">
               <sonic-button
                 type="primary"

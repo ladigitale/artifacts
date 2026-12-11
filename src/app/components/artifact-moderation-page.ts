@@ -1,5 +1,9 @@
 import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/icon";
+import "@supersoniks/concorde/group";
+import {handle} from "@supersoniks/concorde/decorators";
+import {set} from "@supersoniks/concorde/utils";
+import {moderationFilterKey} from "../dp";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {repeat} from "lit/directives/repeat.js";
@@ -13,7 +17,7 @@ const FILTERS: {value: string; label: string}[] = [
   {value: "hidden", label: "Masqués"},
   {value: "kept", label: "Laissés visibles"},
   {value: "deleted", label: "Retirés"},
-  {value: "", label: "Tout"},
+  {value: "all", label: "Tout"},
 ];
 
 const STATUS: Record<ModerationItem["status"], {label: string; color: string}> = {
@@ -36,29 +40,12 @@ export class ArtifactModerationPage extends LitElement {
     css`
       .filters {
         display: flex;
-        flex-wrap: wrap;
-        gap: var(--ui-2);
         margin-bottom: var(--ui-4);
+        overflow-x: auto;
+        scrollbar-width: none;
       }
-      .seg {
-        display: inline-flex;
-        gap: var(--ui-1, 0.25rem);
-        flex-wrap: wrap;
-      }
-      .seg button {
-        padding: var(--ui-1) var(--ui-3);
-        border: 1px solid var(--ui-line);
-        border-radius: 999px;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        font-size: var(--ui-fs-sm);
-        cursor: pointer;
-      }
-      .seg button[aria-checked="true"] {
-        background: var(--ui-hover);
-        border-color: currentColor;
-        font-weight: 600;
+      .filters sonic-button {
+        white-space: nowrap;
       }
       .cases {
         list-style: none;
@@ -150,7 +137,14 @@ export class ArtifactModerationPage extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    set(moderationFilterKey, {status: this.filter});
     void this.start();
+  }
+
+  /** Onglets radio (`sonic-button radio` dans le groupe) : ils écrivent `status` dans le DataProvider. */
+  @handle(moderationFilterKey.status)
+  onStatus(v: string | null | undefined): void {
+    if (v) this.setFilter(v === "all" ? "" : v);
   }
 
   private async start(): Promise<void> {
@@ -297,13 +291,13 @@ export class ArtifactModerationPage extends LitElement {
         </div>
         ${this.error ? html`<div class="notice" data-tone="danger" role="alert">${this.error}</div>` : nothing}
         <div class="filters">
-          <div class="seg" role="radiogroup" aria-label="Dossiers">
+          <sonic-group formDataProvider=${moderationFilterKey.path} role="radiogroup" aria-label="Dossiers">
             ${FILTERS.map(
-              (f) => html`<button type="button" role="radio" aria-checked=${this.filter === f.value ? "true" : "false"} @click=${() => this.setFilter(f.value)}>
-                ${f.label}${f.value === "open" && this.open ? ` (${this.open})` : ""}
-              </button>`,
+              (f) => html`<sonic-button radio name="status" value=${f.value} size="sm" variant="outline">
+                ${f.label}${f.value === "open" && this.open ? html` <span class="num">(${this.open})</span>` : nothing}
+              </sonic-button>`,
             )}
-          </div>
+          </sonic-group>
         </div>
         ${!this.loading && this.items.length === 0
           ? html`<div class="panel empty"><h2>${this.filter === "open" ? "Aucun signalement en attente" : "Aucun dossier"}</h2>

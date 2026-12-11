@@ -230,10 +230,12 @@ await ta3.asElement().press("Enter");
 await page.waitForTimeout(1500);
 const resumed = runs.at(-1).input;
 check("la suite part sur le même fil, avec l'historique", resumed.threadId === threadId && resumed.messages.map((m) => m.role + ":" + m.content).join("|") === "user:Une page de réservation|assistant:Voici une page de réservation.|user:Ajoute un tarif réduit", JSON.stringify(resumed.messages));
-page.once("dialog", (d) => d.accept());
 await ev(`all(document, "[data-history-toggle]")[0].click();`);
 await page.waitForTimeout(500);
 await ev(`all(document, "[data-thread] sonic-button")[1].click();`);
+await page.waitForTimeout(500);
+// Confirmation dans une sonic-modal (plus de confirm() natif).
+await ev(`all(document, "[data-confirm-remove]")[0].click();`);
 await page.waitForTimeout(800);
 check("suppression : conversation retirée", threads.size === 0 && (await ev(`return all(document, "[data-thread]").length;`)) === 0, String(threads.size));
 

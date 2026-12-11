@@ -48,3 +48,7 @@ export function emptyShowcaseFilter(): ShowcaseFilter {
 /** Carte en cours de réglage dans la modale de `/admin/vitrine`. */
 export type ShowcaseCardForm = {title: string; kind: string; blurb: string};
 export const showcaseCardFormKey = new DataProviderKey<ShowcaseCardForm>("showcaseCardForm");
+
+/** Dossier affiché dans `/admin/moderation` (onglets radio). `all` = tous les dossiers. */
+export type ModerationFilter = {status: string};
+export const moderationFilterKey = new DataProviderKey<ModerationFilter>("moderationFilter");

@@ -1,5 +1,10 @@
 import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/icon";
+import "@supersoniks/concorde/modal";
+import "@supersoniks/concorde/modal-title";
+import "@supersoniks/concorde/modal-content";
+import "@supersoniks/concorde/modal-actions";
+import {SonicToast} from "@supersoniks/concorde/toast";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, property, state} from "lit/decorators.js";
 import {listVersions, restoreVersion} from "../cloud/client";
@@ -81,7 +86,8 @@ export class ArtifactVersionsPage extends LitElement {
   @state() private error = "";
   @state() private busy = false;
   @state() private loading = true;
-  @state() private restored: number | null = null;
+  /** Version dont la restauration attend une confirmation (modale). */
+  @state() private asking: number | null = null;
 
   connectedCallback() {
     super.connectedCallback();
@@ -103,15 +109,20 @@ export class ArtifactVersionsPage extends LitElement {
     }
   }
 
-  private async restore(n: number) {
-    if (!confirm(`Restaurer la version ${n} ? Son contenu devient une nouvelle version courante ; l’historique est conservé.`)) return;
+  private restore(n: number) {
+    this.asking = n;
+  }
+
+  private async applyRestore() {
+    const n = this.asking;
+    this.asking = null;
+    if (n === null) return;
     this.busy = true;
     this.error = "";
-    this.restored = null;
     try {
       await restoreVersion(this.slug, n);
       await this.load();
-      this.restored = n;
+      SonicToast.add({text: `Version ${n} restaurée : elle forme la nouvelle version courante.`, status: "success"});
     } catch (e) {
       this.error = explainFetchError(e, loadApiBaseUrl());
     } finally {
@@ -160,9 +171,6 @@ export class ArtifactVersionsPage extends LitElement {
               ${this.slug}
             </a>
             <h1>Historique des versions</h1>
-            <p class="sub">
-              Chaque publication crée une version. Restaurer recopie une ancienne version en nouvelle version courante ; l’historique reste intact.
-            </p>
           </div>
           <div class="actions">
             <sonic-button
@@ -182,12 +190,14 @@ export class ArtifactVersionsPage extends LitElement {
               <span class="grow">${this.error}</span>
             </div>`
           : nothing}
-        ${this.restored !== null
-          ? html`<div class="notice" data-tone="success" role="status">
-              <sonic-icon library="custom" name="check" size="sm"></sonic-icon>
-              <span class="grow">Le contenu de la version ${this.restored} est restauré : il forme la nouvelle version courante.</span>
-            </div>`
-          : nothing}
+        <sonic-modal maxWidth="min(100vw, 28rem)" .visible=${this.asking !== null} @hidden=${() => (this.asking = null)}>
+          <sonic-modal-title>Restaurer la version ${this.asking ?? ""} ?</sonic-modal-title>
+          <sonic-modal-content><p>Son contenu devient une nouvelle version courante ; l’historique est conservé.</p></sonic-modal-content>
+          <sonic-modal-actions>
+            <sonic-button variant="ghost" @click=${() => (this.asking = null)}>Annuler</sonic-button>
+            <sonic-button type="primary" @click=${() => void this.applyRestore()}>Restaurer</sonic-button>
+          </sonic-modal-actions>
+        </sonic-modal>
         ${this.loading
           ? html`<div class="panel" aria-busy="true">
               ${[0, 1, 2].map(

@@ -4,6 +4,9 @@ import "@supersoniks/concorde/modal";
 import "@supersoniks/concorde/modal-title";
 import "@supersoniks/concorde/modal-content";
 import "./artifact-resource-preview";
+import "./artifact-filter-bar";
+import type {FilterSelectConfig} from "./artifact-filter-bar";
+import {SonicToast} from "@supersoniks/concorde/toast";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {repeat} from "lit/directives/repeat.js";
@@ -48,43 +51,6 @@ function formatSize(n?: number): string {
 }
 
 const resourcesStyles = css`
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--ui-3);
-    align-items: center;
-    margin-bottom: var(--ui-4);
-  }
-  .filters input[type="search"] {
-    flex: 1 1 14rem;
-    min-width: 0;
-    padding: var(--ui-2) var(--ui-3);
-    border: 1px solid var(--ui-line);
-    border-radius: var(--ui-radius, 0.5rem);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-  }
-  .seg {
-    display: inline-flex;
-    gap: var(--ui-1, 0.25rem);
-    flex-wrap: wrap;
-  }
-  .seg button {
-    padding: var(--ui-1) var(--ui-3);
-    border: 1px solid var(--ui-line);
-    border-radius: 999px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: var(--ui-fs-sm);
-    cursor: pointer;
-  }
-  .seg button[aria-checked="true"] {
-    background: var(--ui-hover);
-    border-color: currentColor;
-    font-weight: 600;
-  }
   .list {
     list-style: none;
     margin: 0;
@@ -200,7 +166,6 @@ export class ArtifactResourcesPage extends LitElement {
   @state() private items: ResourceSummary[] = [];
   @state() private loading = false;
   @state() private error = "";
-  @state() private notice = "";
   @state() private q = "";
   @state() private kind = "";
   @state() private source = "";
@@ -210,7 +175,7 @@ export class ArtifactResourcesPage extends LitElement {
   @state() private versions: ResourceVersion[] = [];
   @state() private content: string | null | undefined = undefined;
   @state() private busy = false;
-  @state() private copied = false;
+  @state() private confirmDelete = false;
 
   private debounce: ReturnType<typeof setTimeout> | undefined;
   /** Évite qu’une réponse tardive écrase une recherche plus récente. */
@@ -258,7 +223,7 @@ export class ArtifactResourcesPage extends LitElement {
   }
 
   private onSearch(e: Event) {
-    this.q = (e.target as HTMLInputElement).value;
+    this.q = (e as CustomEvent<{value: string}>).detail.value;
     clearTimeout(this.debounce);
     this.debounce = setTimeout(() => void this.refresh(), 250);
   }
@@ -274,8 +239,37 @@ export class ArtifactResourcesPage extends LitElement {
   }
 
   private setTag(v: string) {
-    this.tag = this.tag === v ? "" : v;
+    this.tag = v;
     void this.refresh();
+  }
+
+  private onSelect = (e: Event) => {
+    const {name, value} = (e as CustomEvent<{name: string; value: string}>).detail;
+    if (name === "kind") this.setKind(value);
+    else if (name === "source") this.setSource(value);
+    else if (name === "tag") this.setTag(value);
+  };
+
+  private selects(): FilterSelectConfig[] {
+    const tags = this.allTags();
+    const lbl = (opts: {value: string; label: string}[], v: string, dflt: string) =>
+      v ? (opts.find((o) => o.value === v)?.label ?? v) : dflt;
+    const out: FilterSelectConfig[] = [
+      {name: "kind", label: "Type", triggerLabel: lbl(KINDS, this.kind, "Type"), icon: "filter-list", options: KINDS, value: this.kind, defaultValue: ""},
+      {name: "source", label: "Origine", triggerLabel: lbl(SOURCES, this.source, "Origine"), icon: "folder", options: SOURCES, value: this.source, defaultValue: ""},
+    ];
+    if (tags.length) {
+      out.push({
+        name: "tag",
+        label: "Tag",
+        triggerLabel: this.tag || "Tag",
+        icon: "label",
+        options: [{value: "", label: "Tous"}, ...tags.map((t) => ({value: t, label: t}))],
+        value: this.tag,
+        defaultValue: "",
+      });
+    }
+    return out;
   }
 
   private async openResource(ref: string) {
@@ -285,7 +279,6 @@ export class ArtifactResourcesPage extends LitElement {
     this.detail = this.items.find((r) => r.ref === ref) ?? null;
     this.versions = [];
     this.content = undefined;
-    this.notice = "";
     try {
       const {resource, versions} = await getResource(ref);
       if (seq !== this.detailSeq) return;
@@ -310,10 +303,9 @@ export class ArtifactResourcesPage extends LitElement {
     if (!this.content) return;
     try {
       await navigator.clipboard.writeText(this.content);
-      this.copied = true;
-      setTimeout(() => (this.copied = false), 1500);
+      SonicToast.add({text: "Contenu copié.", status: "success"});
     } catch {
-      this.notice = "Copie impossible : sélectionnez le texte manuellement.";
+      SonicToast.add({text: "Copie impossible : sélectionnez le texte du code source.", status: "warning"});
     }
   }
 
@@ -359,7 +351,7 @@ export class ArtifactResourcesPage extends LitElement {
     this.error = "";
     try {
       await updateResourceFromBase(r);
-      this.notice = "Ressource mise à jour depuis la base.";
+      SonicToast.add({text: "Ressource mise à jour depuis la base.", status: "success"});
       await this.refresh();
       await this.openResource(r.ref);
     } catch (e) {
@@ -370,11 +362,17 @@ export class ArtifactResourcesPage extends LitElement {
   }
 
   private async deleteResourceItem(r: ResourceSummary) {
-    if (!confirm(`Supprimer « ${r.name} » ? Les artefacts qui l’ont déjà copiée ne changent pas.`)) return;
+    // Dans la fiche (déjà une modale) : premier clic = demande, second = suppression.
+    if (!this.confirmDelete) {
+      this.confirmDelete = true;
+      return;
+    }
+    this.confirmDelete = false;
     this.busy = true;
     try {
       await deleteResource(r.slug);
       this.closeDetail();
+      SonicToast.add({text: `« ${r.name} » supprimée. Les artefacts qui l’avaient copiée ne changent pas.`, status: "success"});
       await this.refresh();
     } catch (e) {
       this.error = explainFetchError(e, loadApiBaseUrl());
@@ -420,7 +418,7 @@ export class ArtifactResourcesPage extends LitElement {
     this.detail = null;
     this.versions = [];
     this.content = undefined;
-    this.notice = "";
+    this.confirmDelete = false;
   }
 
   /** Fiche d’une ressource : aperçu en grand, actions, puis le détail. Toujours montée, ouverte par `selectedRef`. */
@@ -449,7 +447,6 @@ export class ArtifactResourcesPage extends LitElement {
                         La base propose la v${r.base.latest} (votre copie : v${r.base.version}).
                       </div>`
                     : nothing}
-                  ${this.notice ? html`<div class="notice">${this.notice}</div>` : nothing}
                   <div class="actions">
                     <sonic-button type="primary" size="sm" @click=${() => this.reprompt(r)}>
                       <sonic-icon slot="prefix" library="custom" name="chat-bubble" size="sm"></sonic-icon>
@@ -463,18 +460,27 @@ export class ArtifactResourcesPage extends LitElement {
                       : nothing}
                     ${this.content
                       ? html`<sonic-button size="sm" variant="outline" @click=${() => void this.copyContent()}>
-                          <sonic-icon slot="prefix" library="custom" name=${this.copied ? "check" : "copy"} size="sm"></sonic-icon>
-                          ${this.copied ? "Copié" : "Copier"}
+                          <sonic-icon slot="prefix" library="custom" name="copy" size="sm"></sonic-icon>
+                          Copier
                         </sonic-button>`
                       : nothing}
                     <sonic-button size="sm" variant="outline" @click=${() => void this.downloadContent(r)}>
                       Télécharger
                     </sonic-button>
                     ${r.source === "mine"
-                      ? html`<sonic-button size="sm" variant="ghost" ?disabled=${this.busy} @click=${() => void this.deleteResourceItem(r)}>
-                          <sonic-icon slot="prefix" library="custom" name="trash" size="sm"></sonic-icon>
-                          Supprimer
-                        </sonic-button>`
+                      ? html`<sonic-button
+                            size="sm"
+                            type="danger"
+                            variant=${this.confirmDelete ? "default" : "ghost"}
+                            ?disabled=${this.busy}
+                            @click=${() => void this.deleteResourceItem(r)}
+                          >
+                            <sonic-icon slot="prefix" library="custom" name="trash" size="sm"></sonic-icon>
+                            ${this.confirmDelete ? "Confirmer la suppression" : "Supprimer"}
+                          </sonic-button>
+                          ${this.confirmDelete
+                            ? html`<sonic-button size="sm" variant="ghost" @click=${() => (this.confirmDelete = false)}>Annuler</sonic-button>`
+                            : nothing}`
                       : nothing}
                   </div>
                   <dl>
@@ -526,7 +532,6 @@ export class ArtifactResourcesPage extends LitElement {
         </div>
       `;
     }
-    const tags = this.allTags();
     return html`
       <div class="page">
         <div class="page-head">
@@ -548,7 +553,7 @@ export class ArtifactResourcesPage extends LitElement {
             >
               <sonic-icon library="custom" name="refresh" size="sm"></sonic-icon>
             </sonic-button>
-            <sonic-button type="primary" @click=${() => navigate("/admin/atelier")}>
+            <sonic-button variant="outline" size="sm" @click=${() => navigate("/admin/atelier")}>
               <sonic-icon slot="prefix" library="custom" name="chat-bubble" size="sm"></sonic-icon>
               Créer avec l’atelier
             </sonic-button>
@@ -557,50 +562,13 @@ export class ArtifactResourcesPage extends LitElement {
 
         ${this.error ? html`<div class="notice" data-tone="danger" role="alert">${this.error}</div>` : nothing}
 
-        <div class="filters">
-          <input
-            type="search"
-            placeholder="Nom, description, tag ou prompt…"
-            aria-label="Rechercher une ressource"
-            .value=${this.q}
-            @input=${(e: Event) => this.onSearch(e)}
-          />
-          <div class="seg" role="radiogroup" aria-label="Type">
-            ${KINDS.map(
-              (k) => html`<button
-                type="button"
-                role="radio"
-                aria-checked=${this.kind === k.value ? "true" : "false"}
-                @click=${() => this.setKind(k.value)}
-              >
-                ${k.label}
-              </button>`,
-            )}
-          </div>
-          <div class="seg" role="radiogroup" aria-label="Origine">
-            ${SOURCES.map(
-              (s) => html`<button
-                type="button"
-                role="radio"
-                aria-checked=${this.source === s.value ? "true" : "false"}
-                @click=${() => this.setSource(s.value)}
-              >
-                ${s.label}
-              </button>`,
-            )}
-          </div>
-        </div>
-        ${tags.length
-          ? html`<div class="tags filters" aria-label="Tags">
-              ${tags.map(
-                (t) => html`<span class="seg"
-                  ><button type="button" role="checkbox" aria-checked=${this.tag === t ? "true" : "false"} @click=${() => this.setTag(t)}>
-                    ${t}
-                  </button></span
-                >`,
-              )}
-            </div>`
-          : nothing}
+        <artifact-filter-bar
+          searchPlaceholder="Nom, description, tag ou prompt…"
+          .searchValue=${this.q}
+          .selects=${this.selects()}
+          @select-change=${this.onSelect}
+          @search-change=${(e: Event) => this.onSearch(e)}
+        ></artifact-filter-bar>
 
         <div class="panel list">
           ${this.items.length
