@@ -38,11 +38,11 @@ export function emptyArtifactEditForm(): ArtifactEditForm {
   return {title: "", description: "", slug: "", visibility: "private", tags: ""};
 }
 
-/** Filtres de `/admin/vitrine` : recherche, visibilité, place sur l'accueil. */
-export type ShowcaseFilter = {q: string; visibility: string; place: string};
+/** Filtres du catalogue « Ajouter à la vitrine » : recherche, visibilité. */
+export type ShowcaseFilter = {q: string; visibility: string};
 export const showcaseFilterKey = new DataProviderKey<ShowcaseFilter>("showcaseFilter");
 export function emptyShowcaseFilter(): ShowcaseFilter {
-  return {q: "", visibility: "all", place: "all"};
+  return {q: "", visibility: "all"};
 }
 
 /** Carte en cours de réglage dans la modale de `/admin/vitrine`. */

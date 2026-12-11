@@ -137,8 +137,11 @@ const selected = () => all(admin, "section[aria-labelledby=sel-title] li.row");
 const catalogue = () => all(admin, "section[aria-labelledby=all-title] li.row");
 let sel = await selected();
 check("admin : sélection relue (2 cartes, Pumpkin Run à la une)", sel.length === 2 && sel.find((s) => s.slug === "pumpkin-run")?.une === true, sel.map((s) => s.slug).join(","));
+// Catalogue dans la modale « Ajouter » : sans l'artefact vitrine ni ceux déjà sur l'accueil.
+await click(admin, "sonic-button[data-add]");
+await wait(admin, 500);
 let cat = await catalogue();
-check("admin : catalogue sans l'artefact vitrine lui-même", cat.length === 4 && !cat.some((c) => c.slug === "accueil-vitrine"), cat.map((c) => c.slug).join(","));
+check("admin : catalogue sans la vitrine ni les cartes déjà présentes", cat.length === 2 && !cat.some((c) => ["accueil-vitrine", "billard-3d", "pumpkin-run"].includes(c.slug)), cat.map((c) => c.slug).join(","));
 check("admin : rien à publier tant que rien n'a changé", (await all(admin, "sonic-button[data-save]"))[0]?.disabled === true);
 
 // Filtre de recherche
@@ -153,21 +156,21 @@ await click(admin, "section[aria-labelledby=all-title] li.row sonic-button");
 await wait(admin, 500);
 check("admin : un artefact par lien demande confirmation", (await all(admin, "sonic-modal-title")).some((t) => t.text.includes("Rendre public")));
 await shot(admin, "showcase-admin-public.png");
-await click(admin, "sonic-modal-actions sonic-button[type=primary]", 1);
+await click(admin, "sonic-button[data-confirm-public]");
 await wait(admin, 700);
 check("admin : passé en public", artifacts.find((a) => a.slug === "ma-chambre").visibility === "public");
 sel = await selected();
 check("admin : ajouté en fin de vitrine, titre court proposé", sel.at(-1)?.slug === "ma-chambre" && sel.at(-1).text.includes("Ma chambre") && !sel.at(-1).text.includes("plan 3D"), sel.at(-1)?.text);
 
 // Menu de visibilité (écrit tout l'objet de filtre d'un coup)
-await admin.evaluate(() => window.SonicPublisherManager.get("showcaseFilter").set({q: "", visibility: "private", place: "all"}));
+await admin.evaluate(() => window.SonicPublisherManager.get("showcaseFilter").set({q: "", visibility: "private"}));
 await wait(admin, 300);
 cat = await catalogue();
 check("admin : filtre de visibilité", cat.length === 1 && cat[0].slug === "notes-privees", cat.map((c) => c.slug).join(","));
-await admin.evaluate(() => window.SonicPublisherManager.get("showcaseFilter").set({q: "", visibility: "all", place: "on"}));
+await admin.evaluate(() => window.SonicPublisherManager.get("showcaseFilter").set({q: "", visibility: "public"}));
 await wait(admin, 300);
 cat = await catalogue();
-check("admin : filtre « sur l'accueil »", cat.map((c) => c.slug).join(",") === "billard-3d,pumpkin-run,ma-chambre", cat.map((c) => c.slug).join(","));
+check("admin : une carte ajoutée quitte le catalogue", !cat.some((c) => c.slug === "ma-chambre"), cat.map((c) => c.slug).join(","));
 
 // Ordre : monter la dernière carte
 await click(admin, "section[aria-labelledby=sel-title] li.row:last-child sonic-button[aria-label=Monter]");
@@ -176,24 +179,24 @@ sel = await selected();
 check("admin : monter change l'ordre", sel.map((s) => s.slug).join(",") === "billard-3d,ma-chambre,pumpkin-run", sel.map((s) => s.slug).join(","));
 
 // Modale de réglage de la carte
-await click(admin, "section[aria-labelledby=sel-title] li.row sonic-button[aria-label='Modifier la carte']", 1);
+await click(admin, "section[aria-labelledby=sel-title] li.row sonic-menu-item[data-edit]", 1);
 await wait(admin, 500);
 await typeIn(admin, "sonic-input[name=kind]", "Maison");
 await typeIn(admin, "sonic-textarea[name=blurb]", "Sa chambre, au doigt.");
 await shot(admin, "showcase-admin-edit.png");
-await click(admin, "sonic-modal-actions sonic-button[type=primary]", 0);
+await click(admin, "sonic-button[data-apply-edit]");
 await wait(admin, 400);
 sel = await selected();
 check("admin : la modale règle genre et accroche", sel[1]?.text.includes("Maison") && sel[1]?.text.includes("Sa chambre, au doigt."), sel[1]?.text);
 
 // À la une : une seule carte
-await click(admin, "section[aria-labelledby=sel-title] li.row button.une", 1);
+await click(admin, "section[aria-labelledby=sel-title] li.row sonic-button.une", 1);
 await wait(admin, 300);
 sel = await selected();
 check("admin : une seule carte à la une", sel.filter((s) => s.une).map((s) => s.slug).join(",") === "ma-chambre", sel.filter((s) => s.une).map((s) => s.slug).join(","));
 
 // Retrait depuis la sélection
-await click(admin, "section[aria-labelledby=sel-title] li.row sonic-button[aria-label='Retirer de la vitrine']", 0);
+await click(admin, "section[aria-labelledby=sel-title] li.row sonic-menu-item[data-drop]", 0);
 await wait(admin, 300);
 sel = await selected();
 check("admin : retirer enlève la carte", sel.map((s) => s.slug).join(",") === "ma-chambre,pumpkin-run", sel.map((s) => s.slug).join(","));
@@ -202,7 +205,7 @@ check("admin : retirer enlève la carte", sel.map((s) => s.slug).join(",") === "
 await wait(admin, 1200);
 const last = writes.at(-1);
 check("admin : publication automatique = PATCH de l'enregistrement", last?.method === "PATCH" && last.data.une === "ma-chambre" && last.data.items.map((i) => i.slug).join(",") === "ma-chambre,pumpkin-run", JSON.stringify(last));
-check("admin : toast de confirmation", (await all(admin, "p.toast")).some((t) => t.text.includes("Accueil mis à jour")));
+check("admin : toast de confirmation", (await all(admin, ".sonic-toast-text")).some((t) => t.text.includes("Accueil mis à jour")));
 check("admin : bouton « Accueil à jour » après publication", (await all(admin, "sonic-button[data-save]"))[0]?.disabled === true);
 await shot(admin, "showcase-admin-saved.png");
 

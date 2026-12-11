@@ -28,6 +28,7 @@ import {loadArtifactsAccount} from "../cloud/account";
 import {
   artifactSharePath,
   deleteArtifact,
+  getAccountRights,
   listMyArtifacts,
   patchArtifact,
   tadaaaLoginUrl,
@@ -232,6 +233,23 @@ const libraryStyles = css`
     font-weight: 600;
     margin-inline-end: var(--ui-2);
   }
+  .bulk .short {
+    display: none;
+  }
+  /* Mobile : une seule ligne, actions réduites à leur icône (libellé gardé en aria-label). */
+  @media (max-width: 40rem) {
+    .bulk {
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+    .bulk .lbl,
+    .bulk .caret {
+      display: none;
+    }
+    .bulk .short {
+      display: inline;
+    }
+  }
   .count-line {
     display: flex;
     flex-wrap: wrap;
@@ -368,10 +386,14 @@ export class ArtifactLibraryPage extends LitElement {
   @state() private confirm: Confirm | null = null;
   @state() private newTag = "";
 
+  /** Admin : « Mettre sur l'accueil » dans le menu d'une ligne. */
+  @state() private admin = false;
+
   connectedCallback() {
     super.connectedCallback();
     set(artifactListFilterKey, {...emptyArtifactListFilter(), ...(dp(artifactListFilterKey).get() ?? {}), ...filterFromUrl()});
     void this.refresh();
+    if (loadArtifactsAccount()) void getAccountRights().then((r) => (this.admin = r.admin)).catch(() => {});
   }
 
   private patchFilter(p: Partial<ArtifactListFilter>) {
@@ -534,6 +556,11 @@ export class ArtifactLibraryPage extends LitElement {
           <sonic-menu-item @click=${(e: Event) => { hidePop(e); navigate(`/admin/${a.slug}/versions`); }}>
             ${this.menuIcon("clock")} Historique des versions
           </sonic-menu-item>
+          ${this.admin
+            ? html`<sonic-menu-item @click=${(e: Event) => { hidePop(e); navigate(`/admin/vitrine?ajouter=${encodeURIComponent(a.slug)}`); }}>
+                ${this.menuIcon("star")} Mettre sur l’accueil
+              </sonic-menu-item>`
+            : nothing}
           <sonic-divider size="xs"></sonic-divider>
           <sonic-menu-item
             type="danger"
@@ -757,19 +784,21 @@ export class ArtifactLibraryPage extends LitElement {
     const tags = this.allTags();
     return html`
       <div class="bulk" role="region" aria-label="Actions sur la sélection">
-        <span class="count num" aria-live="polite">${sel.length} sélectionné${sel.length > 1 ? "s" : ""}</span>
+        <sonic-button size="sm" variant="ghost" shape="circle" icon aria-label="Désélectionner" @click=${() => this.toggleAll(rows, false)}>
+          <sonic-icon library="custom" name="xmark" size="sm"></sonic-icon>
+        </sonic-button>
+        <span class="count num" aria-live="polite">${sel.length}<span class="lbl"> sélectionné${sel.length > 1 ? "s" : ""}</span></span>
         ${allOn
           ? nothing
-          : html`<sonic-button size="xs" variant="ghost" @click=${() => this.toggleAll(rows, true)}
-              >Sélectionner les ${rows.length} résultats</sonic-button
+          : html`<sonic-button size="xs" variant="link" @click=${() => this.toggleAll(rows, true)}
+              ><span class="lbl">Sélectionner les ${rows.length} résultats</span><span class="short">Tout (${rows.length})</span></sonic-button
             >`}
-        <sonic-button size="xs" variant="ghost" @click=${() => this.toggleAll(rows, false)}>Désélectionner</sonic-button>
         <span class="grow"></span>
         <sonic-pop placement="bottom-end" shadow="sm">
-          <sonic-button size="sm" variant="outline" ?disabled=${this.busy}>
+          <sonic-button size="sm" variant="outline" ?disabled=${this.busy} aria-label="Visibilité de la sélection">
             <sonic-icon slot="prefix" library="custom" name="eye" size="sm"></sonic-icon>
-            Visibilité
-            <sonic-icon slot="suffix" library="custom" name="nav-arrow-down" size="xs"></sonic-icon>
+            <span class="lbl">Visibilité</span>
+            <sonic-icon class="caret" slot="suffix" library="custom" name="nav-arrow-down" size="xs"></sonic-icon>
           </sonic-button>
           <sonic-menu slot="content" direction="column" align="left" size="sm" minWidth="13rem">
             ${(["public", "link", "private"] as const).map(
@@ -780,10 +809,10 @@ export class ArtifactLibraryPage extends LitElement {
           </sonic-menu>
         </sonic-pop>
         <sonic-pop placement="bottom-end" shadow="sm">
-          <sonic-button size="sm" variant="outline" ?disabled=${this.busy}>
+          <sonic-button size="sm" variant="outline" ?disabled=${this.busy} aria-label="Catégories de la sélection">
             <sonic-icon slot="prefix" library="custom" name="label" size="sm"></sonic-icon>
-            Catégories
-            <sonic-icon slot="suffix" library="custom" name="nav-arrow-down" size="xs"></sonic-icon>
+            <span class="lbl">Catégories</span>
+            <sonic-icon class="caret" slot="suffix" library="custom" name="nav-arrow-down" size="xs"></sonic-icon>
           </sonic-button>
           <sonic-menu slot="content" direction="column" align="left" size="sm" minWidth="16rem">
             <form
@@ -822,9 +851,9 @@ export class ArtifactLibraryPage extends LitElement {
               : nothing}
           </sonic-menu>
         </sonic-pop>
-        <sonic-button size="sm" variant="outline" type="danger" ?disabled=${this.busy} @click=${() => this.askDelete(sel)}>
+        <sonic-button size="sm" variant="outline" type="danger" ?disabled=${this.busy} aria-label="Supprimer la sélection" @click=${() => this.askDelete(sel)}>
           <sonic-icon slot="prefix" library="custom" name="trash" size="sm"></sonic-icon>
-          Supprimer
+          <span class="lbl">Supprimer</span>
         </sonic-button>
       </div>
     `;

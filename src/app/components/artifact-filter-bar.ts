@@ -5,6 +5,8 @@ import "@supersoniks/concorde/pop";
 import "@supersoniks/concorde/menu";
 import "@supersoniks/concorde/menu-item";
 import "@supersoniks/concorde/modal";
+import "@supersoniks/concorde/fieldset";
+import "@supersoniks/concorde/form-layout";
 import {html, LitElement, css, nothing} from "lit";
 import {customElement, property, state} from "lit/decorators.js";
 import {hidePop, uiStyles} from "../styles/ui";
@@ -126,22 +128,35 @@ export class ArtifactFilterBar extends LitElement {
     `;
   }
 
-  private renderSelect(select: FilterSelectConfig) {
+  /** `block` : pleine largeur, libellé = valeur courante (dans la modale de filtres). */
+  private renderSelect(select: FilterSelectConfig, block = false) {
     const active =
       select.defaultValue !== undefined &&
       select.value !== undefined &&
       select.value !== select.defaultValue;
 
     return html`
-      <sonic-pop placement=${select.sort ? "bottom-end" : "bottom-start"} shadow="sm" class=${select.sort ? "sort" : ""}>
-        <sonic-button variant="outline" size="sm" ?active=${active} aria-label=${select.sort ? `${select.label} : ${select.triggerLabel}` : nothing}>
+      <sonic-pop
+        placement=${select.sort ? "bottom-end" : "bottom-start"}
+        shadow="sm"
+        class=${select.sort ? "sort" : ""}
+        style=${block ? "display: block" : ""}
+      >
+        <sonic-button
+          variant="outline"
+          size="sm"
+          ?active=${active && !block}
+          shape=${block ? "block" : "default"}
+          align=${block ? "left" : nothing}
+          aria-label=${select.sort || block ? `${select.label} : ${this.currentLabel(select)}` : nothing}
+        >
           <sonic-icon
             slot="prefix"
             library="custom"
             name=${select.icon ?? "filter"}
             size="sm"
           ></sonic-icon>
-          <span class="trigger-label">${select.triggerLabel}</span>
+          <span class="trigger-label">${block ? this.currentLabel(select) : select.triggerLabel}</span>
           <sonic-icon
             class="caret"
             slot="suffix"
@@ -158,6 +173,11 @@ export class ArtifactFilterBar extends LitElement {
     `;
   }
 
+  private currentLabel(select: FilterSelectConfig): string {
+    const v = select.value ?? select.defaultValue;
+    return select.options.find((o) => o.value === v)?.label ?? select.triggerLabel;
+  }
+
   private isActive(select: FilterSelectConfig): boolean {
     return select.defaultValue !== undefined && select.value !== undefined && select.value !== select.defaultValue;
   }
@@ -171,25 +191,16 @@ export class ArtifactFilterBar extends LitElement {
       >
         <sonic-modal-title>Filtres</sonic-modal-title>
         <sonic-modal-content>
-          ${filters.map(
-            (f, i) => html`<div role="radiogroup" aria-label=${f.label} style=${i ? "margin-top: 1.25rem" : ""}>
-              <div style="margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 600">${f.label}</div>
-              <div style="display: flex; flex-wrap: wrap; gap: 0.5rem">
-                ${f.options.map((o) => {
-                  const on = (f.value ?? f.defaultValue) === o.value;
-                  return html`<sonic-button
-                    size="sm"
-                    variant=${on ? "default" : "outline"}
-                    type=${on ? "primary" : "default"}
-                    role="radio"
-                    aria-checked=${String(on)}
-                    @click=${() => this.choose(null, f.name, o.value)}
-                    >${o.label}</sonic-button
-                  >`;
-                })}
-              </div>
-            </div>`,
-          )}
+          <sonic-fieldset variant="ghost" tight style="--sc-_py: 0; --sc-_mb: 0">
+            <sonic-form-layout>
+              ${filters.map(
+                (f) => html`<div>
+                  <div style="margin: 0 0 0.375rem; font-size: 0.875rem; font-weight: 600">${f.label}</div>
+                  ${this.renderSelect(f, true)}
+                </div>`,
+              )}
+            </sonic-form-layout>
+          </sonic-fieldset>
         </sonic-modal-content>
         <sonic-modal-actions>
           <sonic-button

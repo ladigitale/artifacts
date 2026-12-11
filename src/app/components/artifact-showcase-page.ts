@@ -9,12 +9,16 @@ import "@supersoniks/concorde/modal";
 import "@supersoniks/concorde/modal-title";
 import "@supersoniks/concorde/modal-content";
 import "@supersoniks/concorde/modal-actions";
+import "@supersoniks/concorde/pop";
+import "@supersoniks/concorde/menu";
+import "@supersoniks/concorde/menu-item";
+import {SonicToast} from "@supersoniks/concorde/toast";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {repeat} from "lit/directives/repeat.js";
 import {dp, set} from "@supersoniks/concorde/utils";
 import {handle} from "@supersoniks/concorde/decorators";
-import {uiStyles, VISIBILITY_LABELS} from "../styles/ui";
+import {hidePop, uiStyles, VISIBILITY_LABELS} from "../styles/ui";
 import {loadArtifactsAccount} from "../cloud/account";
 import {
   cloudReturnUrl,
@@ -58,11 +62,6 @@ const VISIBILITY_OPTS = [
   {value: "private", label: "Privé"},
 ] as const;
 
-const PLACE_OPTS = [
-  {value: "all", label: "Tous"},
-  {value: "on", label: "Sur l’accueil"},
-  {value: "off", label: "Pas sur l’accueil"},
-] as const;
 
 /** Libellé court proposé à l'ajout : premier segment du titre (« Abysse — dessin… » → « Abysse »). */
 function shortTitle(title: string): string {
@@ -79,14 +78,19 @@ export class ArtifactShowcasePage extends LitElement {
   static styles = [
     uiStyles,
     css`
-      .cols {
-        display: grid;
-        gap: var(--ui-6);
-        align-items: start;
+      section {
+        max-width: 52rem;
       }
-      @media (min-width: 1100px) {
-        .cols {
-          grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      /* Mobile : boutons réduits à leur icône (libellé en aria-label) ; la visibilité se confirme à l'ajout. */
+      @media (max-width: 40rem) {
+        .lbl {
+          display: none;
+        }
+        .page-head .actions {
+          flex-wrap: nowrap;
+        }
+        .tools .pill {
+          display: none;
         }
       }
       h2 {
@@ -142,49 +146,9 @@ export class ArtifactShowcasePage extends LitElement {
         align-items: center;
         gap: var(--ui-1);
       }
-      .une {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--ui-1);
-        padding: var(--ui-1) var(--ui-3);
-        border: 1px solid var(--ui-line);
-        border-radius: 999px;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        font-size: var(--ui-fs-sm);
-        cursor: pointer;
-      }
-      .une[aria-checked="true"] {
-        border-color: currentColor;
-        background: var(--sc-accent, var(--ui-hover));
-        color: var(--sc-accent-content, inherit);
-        font-weight: 600;
-      }
       artifact-filter-bar {
         display: block;
         margin-bottom: var(--ui-3);
-      }
-      .toast {
-        position: fixed;
-        inset-block-end: calc(var(--ui-6) + env(safe-area-inset-bottom));
-        inset-inline: 0;
-        width: fit-content;
-        margin-inline: auto;
-        max-width: calc(100vw - 2rem);
-        padding: var(--ui-2) var(--ui-4);
-        border-radius: 9999px;
-        background: var(--sc-base-content);
-        color: var(--sc-base);
-        font-size: var(--ui-fs-sm);
-        font-weight: 500;
-        box-shadow: var(--ui-shadow-pop);
-        z-index: 5;
-      }
-      @media (max-width: 767px) {
-        .toast {
-          inset-block-end: calc(4.5rem + env(safe-area-inset-bottom));
-        }
       }
     `,
   ];
@@ -205,10 +169,6 @@ export class ArtifactShowcasePage extends LitElement {
     this.filter = {...this.filter, visibility: v || "all"};
   }
 
-  @handle(showcaseFilterKey.place)
-  onPlace(v: string | null | undefined): void {
-    this.filter = {...this.filter, place: v || "all"};
-  }
 
   @state() private allowed: boolean | null = null;
   /** Admin dont le compte n'est pas membre du jeu de données de `accueil-vitrine` : lecture et écriture refusées. */
@@ -216,7 +176,8 @@ export class ArtifactShowcasePage extends LitElement {
   @state() private loading = true;
   @state() private error = "";
   @state() private saving = false;
-  @state() private toast = "";
+  /** Modale « Ajouter à la vitrine » (catalogue des artefacts). */
+  @state() private adding = false;
   @state() private artifacts: ArtifactSummary[] = [];
   @state() private showcase: Showcase = DEFAULT_SHOWCASE;
   /** Sélection telle qu'enregistrée : sert à savoir s'il reste quelque chose à enregistrer. */
@@ -228,7 +189,6 @@ export class ArtifactShowcasePage extends LitElement {
 
   private vitrineId = "";
   private recordId = "";
-  private toastTimer: ReturnType<typeof setTimeout> | undefined;
   /** Chaque changement est publié tout seul, peu après le dernier geste. */
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private saveAgain = false;
@@ -243,7 +203,6 @@ export class ArtifactShowcasePage extends LitElement {
   }
 
   disconnectedCallback(): void {
-    clearTimeout(this.toastTimer);
     window.removeEventListener("beforeunload", this.onBeforeUnload);
     if (this.dirty) void this.save();
     super.disconnectedCallback();
@@ -261,6 +220,16 @@ export class ArtifactShowcasePage extends LitElement {
     this.allowed = (await getAccountRights()).admin;
     if (this.allowed) await this.load();
     else this.loading = false;
+    // « Mettre sur l'accueil » depuis la Bibliothèque : `/admin/vitrine?ajouter=slug`.
+    const asked = new URLSearchParams(location.search).get("ajouter");
+    if (asked && this.allowed) {
+      history.replaceState(history.state, "", "/admin/vitrine");
+      const a = this.artifacts.find((x) => x.slug === asked);
+      if (a && !this.showcase.items.some((e) => e.slug === a.slug)) {
+        if (a.visibility === "public") this.add(a);
+        else this.confirmPublic = a;
+      }
+    }
   }
 
   private async load(): Promise<void> {
@@ -287,9 +256,7 @@ export class ArtifactShowcasePage extends LitElement {
   }
 
   private flash(text: string): void {
-    this.toast = text;
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => (this.toast = ""), 2600);
+    SonicToast.add({text, status: "success"});
   }
 
   /** Un changement pas encore arrivé sur l'accueil : le navigateur demande confirmation avant de quitter. */
@@ -402,10 +369,8 @@ export class ArtifactShowcasePage extends LitElement {
   private selects(): FilterSelectConfig[] {
     const f = this.filter ?? emptyShowcaseFilter();
     const vis = VISIBILITY_OPTS.find((o) => o.value === f.visibility) ?? VISIBILITY_OPTS[0];
-    const place = PLACE_OPTS.find((o) => o.value === f.place) ?? PLACE_OPTS[0];
     return [
       {name: "visibility", label: "Visibilité", triggerLabel: vis.value === "all" ? "Visibilité" : vis.label, icon: "eye", options: VISIBILITY_OPTS, value: f.visibility, defaultValue: "all"},
-      {name: "place", label: "Accueil", triggerLabel: place.value === "all" ? "Accueil" : place.label, icon: "home", options: PLACE_OPTS, value: f.place, defaultValue: "all"},
     ];
   }
 
@@ -421,8 +386,7 @@ export class ArtifactShowcasePage extends LitElement {
     return this.artifacts.filter(
       (a) =>
         (f.visibility === "all" || !f.visibility || a.visibility === f.visibility) &&
-        (f.place !== "on" || on.has(a.slug)) &&
-        (f.place !== "off" || !on.has(a.slug)) &&
+        !on.has(a.slug) &&
         (!q || `${a.title} ${a.slug} ${a.description ?? ""}`.toLowerCase().includes(q)),
     );
   }
@@ -452,22 +416,41 @@ export class ArtifactShowcasePage extends LitElement {
               ${a && a.visibility !== "public" ? this.pill(a.visibility) : nothing}
             </div>
             <div class="tools">
-              <button type="button" class="une" role="radio" aria-checked=${une === e.slug ? "true" : "false"} title="À la une" @click=${() => this.toggleUne(e.slug)}>
-                <sonic-icon library="custom" name="star" size="xs"></sonic-icon>
-                À la une
-              </button>
-              <sonic-button type="default" variant="ghost" shape="circle" size="sm" aria-label="Monter" ?disabled=${i === 0} @click=${() => this.move(e.slug, -1)}>
+              <sonic-button
+                class="une"
+                variant="ghost"
+                shape="circle"
+                size="sm"
+                icon
+                ?active=${une === e.slug}
+                aria-pressed=${une === e.slug ? "true" : "false"}
+                aria-label=${une === e.slug ? "À la une (retirer)" : "Mettre à la une"}
+                title="À la une"
+                @click=${() => this.toggleUne(e.slug)}
+              >
+                <sonic-icon library="custom" name="star" size="sm"></sonic-icon>
+              </sonic-button>
+              <sonic-button type="default" variant="ghost" shape="circle" size="sm" icon aria-label="Monter" ?disabled=${i === 0} @click=${() => this.move(e.slug, -1)}>
                 <sonic-icon library="custom" name="nav-arrow-up" size="sm"></sonic-icon>
               </sonic-button>
-              <sonic-button type="default" variant="ghost" shape="circle" size="sm" aria-label="Descendre" ?disabled=${i === items.length - 1} @click=${() => this.move(e.slug, 1)}>
+              <sonic-button type="default" variant="ghost" shape="circle" size="sm" icon aria-label="Descendre" ?disabled=${i === items.length - 1} @click=${() => this.move(e.slug, 1)}>
                 <sonic-icon library="custom" name="nav-arrow-down" size="sm"></sonic-icon>
               </sonic-button>
-              <sonic-button type="default" variant="ghost" shape="circle" size="sm" aria-label="Modifier la carte" @click=${() => this.openEdit(e)}>
-                <sonic-icon library="custom" name="edit-pencil" size="sm"></sonic-icon>
-              </sonic-button>
-              <sonic-button type="danger" variant="ghost" shape="circle" size="sm" aria-label="Retirer de la vitrine" @click=${() => this.drop(e.slug)}>
-                <sonic-icon library="custom" name="xmark" size="sm"></sonic-icon>
-              </sonic-button>
+              <sonic-pop placement="bottom-end" shadow="sm">
+                <sonic-button variant="ghost" shape="circle" size="sm" icon aria-label=${`Actions pour ${e.title}`}>
+                  <sonic-icon library="custom" name="more-vert" size="sm"></sonic-icon>
+                </sonic-button>
+                <sonic-menu slot="content" direction="column" align="left" size="sm" minWidth="13rem">
+                  <sonic-menu-item data-edit @click=${(ev: Event) => { hidePop(ev); this.openEdit(e); }}>
+                    <sonic-icon slot="prefix" library="custom" name="edit-pencil" size="sm"></sonic-icon>
+                    Modifier la carte
+                  </sonic-menu-item>
+                  <sonic-menu-item data-drop type="danger" @click=${(ev: Event) => { hidePop(ev); this.drop(e.slug); }}>
+                    <sonic-icon slot="prefix" library="custom" name="xmark" size="sm"></sonic-icon>
+                    Retirer de la vitrine
+                  </sonic-menu-item>
+                </sonic-menu>
+              </sonic-pop>
             </div>
           </li>`;
         },
@@ -477,7 +460,6 @@ export class ArtifactShowcasePage extends LitElement {
 
   private renderCatalogue() {
     const list = this.filtered();
-    const on = new Set(this.showcase.items.map((e) => e.slug));
     const full = this.showcase.items.length >= SHOWCASE_MAX;
     return html`
       <artifact-filter-bar searchPlaceholder="Titre, slug ou description…" .selects=${this.selects()} @select-change=${this.onSelect}></artifact-filter-bar>
@@ -494,21 +476,20 @@ export class ArtifactShowcasePage extends LitElement {
                 </div>
                 <div class="tools">
                   ${this.pill(a.visibility)}
-                  ${on.has(a.slug)
-                    ? html`<sonic-button size="sm" variant="outline" @click=${() => this.drop(a.slug)}>Retirer</sonic-button>`
-                    : html`<sonic-button
+                  ${html`<sonic-button
                         size="sm"
                         type="primary"
                         variant="outline"
                         ?disabled=${full}
+                        aria-label=${`Ajouter ${a.title || a.slug}`}
                         @click=${() => (a.visibility === "public" ? this.add(a) : (this.confirmPublic = a))}
-                        >Ajouter</sonic-button
+                        ><sonic-icon slot="prefix" library="custom" name="plus" size="sm"></sonic-icon><span class="lbl">Ajouter</span></sonic-button
                       >`}
                 </div>
               </li>`,
             )}
           </ul>`
-        : html`<div class="panel empty"><h2>Aucun artefact</h2><p>Rien ne correspond à ces filtres.</p></div>`}
+        : html`<div class="panel empty"><h2>Aucun artefact à ajouter</h2><p>Rien ne correspond, ou tout est déjà sur l’accueil.</p></div>`}
     `;
   }
 
@@ -529,7 +510,7 @@ export class ArtifactShowcasePage extends LitElement {
       </sonic-modal-content>
       <sonic-modal-actions>
         <sonic-button variant="ghost" @click=${() => (this.editing = null)}>Annuler</sonic-button>
-        <sonic-button type="primary" @click=${() => this.applyEdit()}>Valider</sonic-button>
+        <sonic-button type="primary" data-apply-edit @click=${() => this.applyEdit()}>Valider</sonic-button>
       </sonic-modal-actions>
     </sonic-modal>`;
   }
@@ -546,7 +527,7 @@ export class ArtifactShowcasePage extends LitElement {
       </sonic-modal-content>
       <sonic-modal-actions>
         <sonic-button variant="ghost" @click=${() => (this.confirmPublic = null)}>Annuler</sonic-button>
-        <sonic-button type="primary" @click=${() => a && void this.publishAndAdd(a)}>Rendre public et ajouter</sonic-button>
+        <sonic-button type="primary" data-confirm-public @click=${() => a && void this.publishAndAdd(a)}>Rendre public et ajouter</sonic-button>
       </sonic-modal-actions>
     </sonic-modal>`;
   }
@@ -592,30 +573,53 @@ export class ArtifactShowcasePage extends LitElement {
             </p>
           </div>
           <div class="actions">
-            <sonic-button size="sm" variant="outline" href="/" target="_blank">
-              <sonic-icon slot="prefix" library="custom" name="open-new-window" size="sm"></sonic-icon>
-              Voir l’accueil
-            </sonic-button>
-            <sonic-button size="sm" type="primary" data-save ?disabled=${this.loading || this.saving || !this.dirty} @click=${() => void this.save()}>
+            <sonic-button
+              size="sm"
+              variant="ghost"
+              data-save
+              ?disabled=${this.loading || this.saving || !this.dirty}
+              @click=${() => void this.save()}
+            >
               ${this.saving ? "Publication…" : this.dirty ? "Publier maintenant" : "Accueil à jour"}
+            </sonic-button>
+            <sonic-button size="sm" variant="outline" href="/" target="_blank" autoActive="disabled" aria-label="Voir l’accueil">
+              <sonic-icon slot="prefix" library="custom" name="open-new-window" size="sm"></sonic-icon>
+              <span class="lbl">Voir l’accueil</span>
+            </sonic-button>
+            <sonic-button
+              size="sm"
+              type="primary"
+              data-add
+              ?disabled=${this.loading || this.showcase.items.length >= SHOWCASE_MAX}
+              @click=${() => (this.adding = true)}
+            >
+              <sonic-icon slot="prefix" library="custom" name="plus" size="sm"></sonic-icon>
+              Ajouter
             </sonic-button>
           </div>
         </div>
         ${this.error ? html`<div class="notice" data-tone="danger" role="alert">${this.error}</div>` : nothing}
         ${this.loading
           ? nothing
-          : html`<div class="cols">
-              <section aria-labelledby="sel-title">
-                <h2 id="sel-title">Sur l’accueil, dans l’ordre</h2>
-                ${this.renderSelected()}
-              </section>
-              <section aria-labelledby="all-title">
-                <h2 id="all-title">Vos artefacts</h2>
-                ${this.renderCatalogue()}
-              </section>
-            </div>`}
+          : html`<section aria-labelledby="sel-title">
+              <h2 id="sel-title" class="sr-only">Sur l’accueil, dans l’ordre</h2>
+              ${this.renderSelected()}
+            </section>`}
+        <sonic-modal maxWidth="min(100vw, 40rem)" .visible=${this.adding} @hidden=${() => (this.adding = false)}>
+          <sonic-modal-title>Ajouter à la vitrine</sonic-modal-title>
+          <sonic-modal-content>
+            ${this.adding
+              ? html`<section aria-labelledby="all-title">
+                  <h2 id="all-title" class="sr-only">Vos artefacts</h2>
+                  ${this.renderCatalogue()}
+                </section>`
+              : nothing}
+          </sonic-modal-content>
+          <sonic-modal-actions>
+            <sonic-button type="primary" @click=${() => (this.adding = false)}>Terminé</sonic-button>
+          </sonic-modal-actions>
+        </sonic-modal>
         ${this.renderEditModal()} ${this.renderPublicModal()}
-        <p class=${this.toast ? "toast" : "sr-only"} role="status">${this.toast}</p>
       </div>
     `;
   }
