@@ -10,12 +10,14 @@ import {customElement, property, state} from "lit/decorators.js";
 import {listVersions, restoreVersion} from "../cloud/client";
 import {loadArtifactsAccount} from "../cloud/account";
 import {explainFetchError, loadApiBaseUrl} from "../cloud/api-base";
-import {navigate} from "../navigate";
 import {fullDate, relativeTime, uiStyles} from "../styles/ui";
 
 type Row = {version: number; createdAt: string; note?: string | null; current: boolean};
 
 const versionsStyles = css`
+  .wrap {
+    max-width: 44rem;
+  }
   .timeline {
     display: flex;
     flex-direction: column;
@@ -130,10 +132,6 @@ export class ArtifactVersionsPage extends LitElement {
     }
   }
 
-  private back(e: Event) {
-    e.preventDefault();
-    navigate(`/admin/${this.slug}/edit`);
-  }
 
   private renderRow(r: Row) {
     return html`
@@ -163,27 +161,7 @@ export class ArtifactVersionsPage extends LitElement {
 
   render() {
     return html`
-      <div class="page page-narrow">
-        <div class="page-head">
-          <div class="titles">
-            <a class="crumb" href=${`/admin/${this.slug}/edit`} @click=${(e: Event) => this.back(e)}>
-              <sonic-icon library="custom" name="nav-arrow-left" size="sm"></sonic-icon>
-              ${this.slug}
-            </a>
-            <h1>Historique des versions</h1>
-          </div>
-          <div class="actions">
-            <sonic-button
-              size="sm"
-              variant="outline"
-              @click=${() => window.open(`/${this.slug}/`, "_blank", "noopener,noreferrer")}
-            >
-              <sonic-icon slot="prefix" library="custom" name="open-new-window" size="sm"></sonic-icon>
-              Ouvrir l’artefact
-            </sonic-button>
-          </div>
-        </div>
-
+      <div class="wrap">
         ${this.error
           ? html`<div class="notice" data-tone="danger" role="alert">
               <sonic-icon library="custom" name="warning-triangle" size="sm"></sonic-icon>

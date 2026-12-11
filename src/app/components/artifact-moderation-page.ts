@@ -1,9 +1,6 @@
 import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/icon";
-import "@supersoniks/concorde/group";
-import {handle} from "@supersoniks/concorde/decorators";
-import {set} from "@supersoniks/concorde/utils";
-import {moderationFilterKey} from "../dp";
+import "./artifact-filter-bar";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, state} from "lit/decorators.js";
 import {repeat} from "lit/directives/repeat.js";
@@ -39,13 +36,7 @@ export class ArtifactModerationPage extends LitElement {
     uiStyles,
     css`
       .filters {
-        display: flex;
         margin-bottom: var(--ui-4);
-        overflow-x: auto;
-        scrollbar-width: none;
-      }
-      .filters sonic-button {
-        white-space: nowrap;
       }
       .cases {
         list-style: none;
@@ -137,15 +128,14 @@ export class ArtifactModerationPage extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
-    set(moderationFilterKey, {status: this.filter});
     void this.start();
   }
 
-  /** Onglets radio (`sonic-button radio` dans le groupe) : ils écrivent `status` dans le DataProvider. */
-  @handle(moderationFilterKey.status)
-  onStatus(v: string | null | undefined): void {
+  /** Un seul filtre : sélecteur en `sonic-pop` (barre commune, sans recherche). */
+  private onSelect = (e: CustomEvent<{name: string; value: string}>) => {
+    const v = e.detail.value;
     if (v) this.setFilter(v === "all" ? "" : v);
-  }
+  };
 
   private async start(): Promise<void> {
     if (!loadArtifactsAccount()) {
@@ -291,13 +281,22 @@ export class ArtifactModerationPage extends LitElement {
         </div>
         ${this.error ? html`<div class="notice" data-tone="danger" role="alert">${this.error}</div>` : nothing}
         <div class="filters">
-          <sonic-group formDataProvider=${moderationFilterKey.path} role="radiogroup" aria-label="Dossiers">
-            ${FILTERS.map(
-              (f) => html`<sonic-button radio name="status" value=${f.value} size="sm" variant="outline">
-                ${f.label}${f.value === "open" && this.open ? html` <span class="num">(${this.open})</span>` : nothing}
-              </sonic-button>`,
-            )}
-          </sonic-group>
+          <artifact-filter-bar
+            noSearch
+            .selects=${[
+              {
+                name: "status",
+                label: "Dossiers",
+                triggerLabel: FILTERS.find((f) => f.value === (this.filter || "all"))?.label ?? "Dossiers",
+                icon: "filter-list",
+                options: FILTERS.map((f) =>
+                  f.value === "open" && this.open ? {...f, label: `${f.label} (${this.open})`} : f,
+                ),
+                value: this.filter || "all",
+              },
+            ]}
+            @select-change=${this.onSelect}
+          ></artifact-filter-bar>
         </div>
         ${!this.loading && this.items.length === 0
           ? html`<div class="panel empty"><h2>${this.filter === "open" ? "Aucun signalement en attente" : "Aucun dossier"}</h2>

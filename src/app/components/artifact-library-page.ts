@@ -668,6 +668,7 @@ export class ArtifactLibraryPage extends LitElement {
       },
       {
         name: "sort",
+        sort: true,
         label: "Trier par",
         triggerLabel: label(SORT_OPTS, f.sort, "Tri"),
         icon: f.dir === "asc" ? "sort-up" : "sort-down",
