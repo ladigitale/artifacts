@@ -2,7 +2,7 @@ import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/icon";
 import "@supersoniks/concorde/pop";
 import {css, html, LitElement} from "lit";
-import {customElement, state} from "lit/decorators.js";
+import {customElement, property, state} from "lit/decorators.js";
 import {chooseTheme, loadStoredThemeId} from "../appearance";
 import {uiStyles} from "../styles/ui";
 import {THEMES, type ArtifactTheme} from "../themes";
@@ -18,13 +18,16 @@ export class ArtifactThemeSwitcher extends LitElement {
         display: inline-block;
         vertical-align: middle;
       }
-      .label {
-        display: none;
+      :host([block]) {
+        display: block;
       }
-      @media (min-width: 640px) {
-        .label {
-          display: inline;
-        }
+      .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      :host([compact]) .label {
+        display: none;
       }
       .panel {
         width: min(19rem, calc(100vw - 1.5rem));
@@ -108,6 +111,12 @@ export class ArtifactThemeSwitcher extends LitElement {
     `,
   ];
 
+  /** Icône seule (barre repliée, barre haute mobile). */
+  @property({type: Boolean, reflect: true}) compact = false;
+  /** Pleine largeur, aligné à gauche (barre latérale). */
+  @property({type: Boolean, reflect: true}) block = false;
+  @property({type: String}) placement = "bottom-end";
+
   @state() private themeId = loadStoredThemeId();
 
   private pick(id: string) {
@@ -140,8 +149,13 @@ export class ArtifactThemeSwitcher extends LitElement {
   render() {
     const cur = this.current();
     return html`
-      <sonic-pop placement="bottom-end" shadow="sm">
-        <sonic-button variant="ghost" size="sm" title="Apparence" aria-label=${`Apparence : ${cur.label}`}>
+      <sonic-pop placement=${this.placement} shadow="sm">
+        <sonic-button
+          variant="ghost"
+          size="sm"
+          shape=${this.block ? "block" : "default"}
+          justify=${this.block && !this.compact ? "flex-start" : "center"}
+          title="Apparence" aria-label=${`Apparence : ${cur.label}`}>
           <span
             slot="prefix"
             class="dot"
