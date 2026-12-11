@@ -1,6 +1,12 @@
 import "@ladigitale/agent-stack/chat";
 import "@supersoniks/concorde/button";
 import "@supersoniks/concorde/icon";
+import "@supersoniks/concorde/input";
+import "@supersoniks/concorde/modal";
+import "@supersoniks/concorde/modal-title";
+import "@supersoniks/concorde/modal-content";
+import "@supersoniks/concorde/modal-actions";
+import {SonicToast} from "@supersoniks/concorde/toast";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, property, state} from "lit/decorators.js";
 import {relativeTime, fullDate, uiStyles} from "../styles/ui";
@@ -258,6 +264,10 @@ const atelierStyles = css`
     flex: 1;
     min-height: 0;
   }
+  /* Champ de saisie : trois lignes visibles (le placeholder et un message court ne sont pas coupés). */
+  sonic-chat textarea {
+    min-height: 4.5rem;
+  }
   .io-test {
     margin: var(--ui-2) var(--ui-3) var(--ui-3);
     border: 1px solid var(--sc-border, rgba(127, 127, 127, 0.3));
@@ -378,6 +388,10 @@ const atelierStyles = css`
 @customElement("artifact-atelier-page")
 export class ArtifactAtelierPage extends LitElement {
   static styles = [uiStyles, atelierStyles];
+
+  @state() private renaming: AgentThreadSummary | null = null;
+  @state() private renameValue = "";
+  @state() private removing: AgentThreadSummary | null = null;
 
   /** Artefact à modifier (vide : création). */
   @property({type: String}) slug = "";
@@ -503,27 +517,69 @@ export class ArtifactAtelierPage extends LitElement {
     void this.refreshThreads();
   };
 
-  private async renameThread(t: AgentThreadSummary) {
-    const title = window.prompt("Nom de la conversation", t.title)?.trim();
-    if (!title || title === t.title) return;
+  private renameThread(t: AgentThreadSummary) {
+    this.renaming = t;
+    this.renameValue = t.title ?? "";
+  }
+
+  private async applyRename() {
+    const t = this.renaming;
+    const title = this.renameValue.trim();
+    this.renaming = null;
+    if (!t || !title || title === t.title) return;
     try {
       await renameAgentThread(t.threadId, title);
       await this.refreshThreads();
     } catch {
-      this.error = "Renommage impossible.";
+      SonicToast.add({text: "Renommage impossible.", status: "error"});
     }
   }
 
-  private async removeThread(t: AgentThreadSummary) {
-    if (!window.confirm(`Supprimer la conversation « ${t.title || "sans titre"} » ?`)) return;
+  private removeThread(t: AgentThreadSummary) {
+    this.removing = t;
+  }
+
+  private async applyRemove() {
+    const t = this.removing;
+    this.removing = null;
+    if (!t) return;
     try {
       await deleteAgentThread(t.threadId);
     } catch {
-      this.error = "Suppression impossible.";
+      SonicToast.add({text: "Suppression impossible.", status: "error"});
       return;
     }
     if (t.threadId === this.threadId) this.newConversation();
     await this.refreshThreads();
+  }
+
+  private renderThreadModals() {
+    return html`
+      <sonic-modal maxWidth="min(100vw, 28rem)" .visible=${!!this.renaming} @hidden=${() => (this.renaming = null)}>
+        <sonic-modal-title>Renommer la conversation</sonic-modal-title>
+        <sonic-modal-content>
+          <form @submit=${(e: Event) => (e.preventDefault(), void this.applyRename())}>
+            <sonic-input
+              label="Nom"
+              .value=${this.renameValue}
+              @input=${(e: Event) => (this.renameValue = String((e.currentTarget as {value?: unknown}).value ?? ""))}
+            ></sonic-input>
+          </form>
+        </sonic-modal-content>
+        <sonic-modal-actions>
+          <sonic-button variant="ghost" @click=${() => (this.renaming = null)}>Annuler</sonic-button>
+          <sonic-button type="primary" ?disabled=${!this.renameValue.trim()} @click=${() => void this.applyRename()}>Renommer</sonic-button>
+        </sonic-modal-actions>
+      </sonic-modal>
+      <sonic-modal maxWidth="min(100vw, 28rem)" .visible=${!!this.removing} @hidden=${() => (this.removing = null)}>
+        <sonic-modal-title>Supprimer « ${this.removing?.title || "sans titre"} » ?</sonic-modal-title>
+        <sonic-modal-content><p>La conversation et ses étapes sont supprimées. Les artefacts publiés restent.</p></sonic-modal-content>
+        <sonic-modal-actions>
+          <sonic-button variant="ghost" @click=${() => (this.removing = null)}>Annuler</sonic-button>
+          <sonic-button type="danger" data-confirm-remove @click=${() => void this.applyRemove()}>Supprimer</sonic-button>
+        </sonic-modal-actions>
+      </sonic-modal>
+    `;
   }
 
   private renderHistory() {
@@ -880,7 +936,7 @@ export class ArtifactAtelierPage extends LitElement {
                 .restoreEntries=${this.restoreEntries}
                 placeholder=${this.slug
                   ? "Que faut-il changer ?"
-                  : "Ex. : un quiz de 5 questions sur les châteaux de la Loire"}
+                  : "Ex. : un quiz sur les châteaux de la Loire"}
                 .headers=${this.chatHeaders}
                 .forwardedProps=${this.chatContext}
                 .toolLabels=${atelierToolLabels}
@@ -917,6 +973,7 @@ export class ArtifactAtelierPage extends LitElement {
             </div>
           </section>
         </div>
+        ${this.renderThreadModals()}
       </div>
     `;
   }
