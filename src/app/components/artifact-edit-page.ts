@@ -5,6 +5,9 @@ import "@supersoniks/concorde/textarea";
 import "@supersoniks/concorde/form-layout";
 import "@supersoniks/concorde/group";
 import "@supersoniks/concorde/tooltip";
+import "@supersoniks/concorde/fieldset";
+import "@supersoniks/concorde/states";
+import "@supersoniks/concorde/modal";
 import {css, html, LitElement, nothing} from "lit";
 import {customElement, property, state} from "lit/decorators.js";
 import {dp, set} from "@supersoniks/concorde/utils";
@@ -60,10 +63,19 @@ const editStyles = css`
     background: var(--sc-warning, currentColor);
     vertical-align: middle;
   }
+  sonic-states {
+    display: block;
+    margin-top: var(--ui-5);
+  }
   .form,
   .stack {
     max-width: 44rem;
   }
+  .form sonic-fieldset {
+    background: var(--sc-base);
+    --sc-_mb: 0;
+  }
+
   .stack {
     display: grid;
     gap: var(--ui-6);
@@ -169,6 +181,8 @@ export class ArtifactEditPage extends LitElement {
   @state() private copied = false;
   /** Export de l'app autonome en cours : étape affichée dans le bouton. */
   @state() private exporting = "";
+  /** Changement d'adresse en attente de confirmation (modale). */
+  @state() private askSlug = false;
   @state() private heading = "";
   @state() private updatedAt = "";
   /** Photographie du formulaire à l'ouverture : sert à savoir s'il y a quelque chose à enregistrer. */
@@ -238,11 +252,17 @@ export class ArtifactEditPage extends LitElement {
     );
   }
 
-  private async save(e: Event) {
-    e.preventDefault();
+  private async save(e: Event | null, slugConfirmed = false) {
+    e?.preventDefault();
     if (this.saving) return;
     const form = dp(artifactEditFormKey).get() as ArtifactEditForm | undefined;
     if (!form || !this.artifactId) return;
+    // Changer l'adresse casse les liens déjà partagés : on le dit au moment d'enregistrer.
+    if (!slugConfirmed && form.slug && form.slug !== this.slug) {
+      this.askSlug = true;
+      return;
+    }
+    this.askSlug = false;
     this.saving = true;
     this.error = "";
     try {
@@ -461,31 +481,29 @@ export class ArtifactEditPage extends LitElement {
           </sonic-group>
         </div>
 
-        ${this.tab === "versions"
-          ? html`<artifact-versions-page slug=${this.slug}></artifact-versions-page>`
-          : this.tab === "partage"
-            ? html`<div class="stack">${this.renderEmbed()} ${this.renderStandalone()}</div>`
-            : this.renderForm(dirty)}
+        <sonic-states
+          dataProvider=${artifactTabKey.path}
+          data-path="tab"
+          .states=${{
+            infos: () => this.renderForm(dirty),
+            versions: () => html`<artifact-versions-page slug=${this.slug}></artifact-versions-page>`,
+            partage: () => html`<div class="stack">${this.renderEmbed()} ${this.renderStandalone()}</div>`,
+          }}
+        ></sonic-states>
       </div>
     `;
   }
 
   private renderForm(dirty: boolean) {
     return html`
-          <form class="panel panel-pad form" @submit=${(e: Event) => this.save(e)} novalidate>
+          <form class="form" @submit=${(e: Event) => this.save(e)} novalidate>
+            <sonic-fieldset>
             <sonic-form-layout>
               <sonic-input name="title" label="Titre" required></sonic-input>
+              <sonic-input name="slug" label="Adresse" required><span slot="prefix">/</span></sonic-input>
               <sonic-textarea name="description" label="Description" rows="3"></sonic-textarea>
               <sonic-input name="tags" label="Catégories" placeholder="Jeu, 3D"></sonic-input>
-              <sonic-input name="slug" label="Adresse" required><span slot="prefix">/</span></sonic-input>
-            </sonic-form-layout>
-            ${this.form?.slug && this.form.slug !== this.slug
-              ? html`<div class="notice" data-tone="warning" role="status">
-                  <sonic-icon library="custom" name="warning-triangle" size="sm"></sonic-icon>
-                  <span class="grow">L’ancienne adresse <code>/${this.slug}</code> ne mènera plus à l’artefact.</span>
-                </div>`
-              : nothing}
-            <div class="vis">
+            <div class="vis form-item-container">
               <span class="label" id="vis-label">Visibilité</span>
               <sonic-group role="radiogroup" aria-labelledby="vis-label">
                 ${(["public", "link", "private"] as const).map(
@@ -511,7 +529,19 @@ export class ArtifactEditPage extends LitElement {
                 ${dirty ? "Abandonner" : "Retour"}
               </sonic-button>
             </div>
+            </sonic-form-layout>
+            </sonic-fieldset>
           </form>
+          <sonic-modal maxWidth="min(100vw, 28rem)" .visible=${this.askSlug} @hidden=${() => (this.askSlug = false)}>
+            <sonic-modal-title>Changer l’adresse ?</sonic-modal-title>
+            <sonic-modal-content>
+              <p>L’ancienne adresse <code>/${this.slug}</code> ne mènera plus à l’artefact : les liens déjà partagés cesseront de fonctionner.</p>
+            </sonic-modal-content>
+            <sonic-modal-actions>
+              <sonic-button variant="ghost" @click=${() => (this.askSlug = false)}>Annuler</sonic-button>
+              <sonic-button type="primary" @click=${() => void this.save(null, true)}>Changer l’adresse</sonic-button>
+            </sonic-modal-actions>
+          </sonic-modal>
     `;
   }
 
