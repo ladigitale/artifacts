@@ -1,8 +1,8 @@
 import {html} from "lit";
-/** Chargé à l'ouverture de la page (bundle à part : rien de cette page dans celui des autres). */
-const load = () => import("../../../../components/artifact-versions-page");
+/** Onglet Versions de la fiche : même composant que `/edit`, ouvert sur l'historique. */
+const load = () => import("../../../../components/artifact-edit-page");
 
 export default function VersionsPage(params?: Record<string, string>) {
   void load();
-  return html`<artifact-versions-page slug=${params?.slug ?? ""}></artifact-versions-page>`;
+  return html`<artifact-edit-page slug=${params?.slug ?? ""} tab="versions"></artifact-edit-page>`;
 }

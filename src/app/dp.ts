@@ -50,5 +50,7 @@ export type ShowcaseCardForm = {title: string; kind: string; blurb: string};
 export const showcaseCardFormKey = new DataProviderKey<ShowcaseCardForm>("showcaseCardForm");
 
 /** Dossier affiché dans `/admin/moderation` (onglets radio). `all` = tous les dossiers. */
-export type ModerationFilter = {status: string};
-export const moderationFilterKey = new DataProviderKey<ModerationFilter>("moderationFilter");
+
+/** Onglet de la fiche d'un artefact (`/admin/:slug/edit`, `/versions`, `?onglet=partage`). */
+export type ArtifactTab = {tab: "infos" | "versions" | "partage"};
+export const artifactTabKey = new DataProviderKey<ArtifactTab>("artifactTab");

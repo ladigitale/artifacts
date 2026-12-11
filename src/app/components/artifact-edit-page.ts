@@ -12,9 +12,12 @@ import {handle} from "@supersoniks/concorde/decorators";
 import {fullDate, uiStyles, VISIBILITY_LABELS} from "../styles/ui";
 import {
   artifactEditFormKey,
+  artifactTabKey,
   emptyArtifactEditForm,
   type ArtifactEditForm,
+  type ArtifactTab,
 } from "../dp";
+import "./artifact-versions-page";
 import {getArtifact, patchArtifact} from "../cloud/client";
 import {loadArtifactsAccount} from "../cloud/account";
 import {explainFetchError, loadApiBaseUrl} from "../cloud/api-base";
@@ -23,16 +26,47 @@ import {SonicToast} from "@supersoniks/concorde/toast";
 
 const VIS_ICONS: Record<string, string> = {public: "globe", link: "link", private: "lock"};
 
+type Tab = ArtifactTab["tab"];
+const TABS: {value: Tab; label: string; icon: string}[] = [
+  {value: "infos", label: "Infos", icon: "edit-pencil"},
+  {value: "versions", label: "Versions", icon: "clock"},
+  {value: "partage", label: "Partage", icon: "share-android"},
+];
+
+/** Adresse d'un onglet : `/versions` garde son chemin historique, `partage` passe en paramètre. */
+function tabUrl(slug: string, tab: Tab): string {
+  if (tab === "versions") return `/admin/${slug}/versions`;
+  return `/admin/${slug}/edit${tab === "partage" ? "?onglet=partage" : ""}`;
+}
+
 const editStyles = css`
-  .layout {
+  .tabs {
+    border-bottom: 1px solid var(--sc-border-color);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs sonic-group {
+    --sc-btn-rounded: var(--sc-rounded) var(--sc-rounded) 0 0;
+  }
+  .tabs sonic-button {
+    white-space: nowrap;
+  }
+  .dot {
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-left: 0.35rem;
+    border-radius: 50%;
+    background: var(--sc-warning, currentColor);
+    vertical-align: middle;
+  }
+  .form,
+  .stack {
+    max-width: 44rem;
+  }
+  .stack {
     display: grid;
     gap: var(--ui-6);
-    align-items: start;
-  }
-  @media (min-width: 960px) {
-    .layout {
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    }
   }
   .slug-line {
     display: flex;
@@ -123,6 +157,8 @@ export class ArtifactEditPage extends LitElement {
   }
 
   @property({type: String}) slug = "";
+  /** Onglet ouvert ; posé par la route (`/versions`) ou par `?onglet=`. */
+  @property({type: String}) tab: Tab = "infos";
 
   @state() private error = "";
   @state() private loading = true;
@@ -142,7 +178,19 @@ export class ArtifactEditPage extends LitElement {
     super.connectedCallback();
     dp(artifactEditFormKey);
     set(artifactEditFormKey, emptyArtifactEditForm());
+    const asked = new URLSearchParams(location.search).get("onglet");
+    if (asked === "partage" || asked === "versions") this.tab = asked;
+    set(artifactTabKey, {tab: this.tab});
     void this.load();
+  }
+
+  @handle(artifactTabKey.tab)
+  onTab(v: string | null | undefined): void {
+    if (v !== "infos" && v !== "versions" && v !== "partage") return;
+    if (v === this.tab) return;
+    this.tab = v;
+    const url = tabUrl(this.slug, v);
+    if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
   }
 
   private async load() {
@@ -391,10 +439,6 @@ export class ArtifactEditPage extends LitElement {
               <sonic-icon slot="prefix" library="custom" name="chat-bubble" size="sm"></sonic-icon>
               Atelier
             </sonic-button>
-            <sonic-button size="sm" variant="outline" @click=${() => navigate(`/admin/${this.slug}/versions`)}>
-              <sonic-icon slot="prefix" library="custom" name="clock" size="sm"></sonic-icon>
-              Versions
-            </sonic-button>
           </div>
         </div>
 
@@ -405,7 +449,29 @@ export class ArtifactEditPage extends LitElement {
             </div>`
           : nothing}
 
-        <div class="layout">
+        <div class="tabs">
+          <sonic-group formDataProvider=${artifactTabKey.path} role="tablist" aria-label="Sections de la fiche">
+            ${TABS.map(
+              (t) => html`<sonic-button radio name="tab" value=${t.value} size="sm" variant="ghost" role="tab"
+                aria-selected=${String(this.tab === t.value)}>
+                <sonic-icon slot="prefix" library="custom" name=${t.icon} size="sm"></sonic-icon>
+                ${t.label}${t.value === "infos" && dirty ? html`<span class="dot" aria-label="(non enregistré)"></span>` : nothing}
+              </sonic-button>`,
+            )}
+          </sonic-group>
+        </div>
+
+        ${this.tab === "versions"
+          ? html`<artifact-versions-page slug=${this.slug}></artifact-versions-page>`
+          : this.tab === "partage"
+            ? html`<div class="stack">${this.renderEmbed()} ${this.renderStandalone()}</div>`
+            : this.renderForm(dirty)}
+      </div>
+    `;
+  }
+
+  private renderForm(dirty: boolean) {
+    return html`
           <form class="panel panel-pad form" @submit=${(e: Event) => this.save(e)} novalidate>
             <sonic-form-layout>
               <sonic-input name="title" label="Titre" required></sonic-input>
@@ -446,11 +512,6 @@ export class ArtifactEditPage extends LitElement {
               </sonic-button>
             </div>
           </form>
-
-          ${this.renderEmbed()}
-          ${this.renderStandalone()}
-        </div>
-      </div>
     `;
   }
 
