@@ -1,0 +1,67 @@
+{
+ "schema": "artifacts/1",
+ "title": "Requêtes SQL",
+ "theme": "default",
+ "defaultView": "main",
+ "views": [
+  {
+   "id": "main",
+   "title": "SQL",
+   "root": {
+    "nodes": [
+     {
+      "tagName": "div",
+      "attributes": {
+       "style": "display:flex;flex-direction:column;gap:1rem;max-width:48rem;margin:1rem auto;padding:0 1rem"
+      },
+      "nodes": [
+       {
+        "tagName": "sonic-store",
+        "attributes": {
+         "id": "ventes",
+         "initial": "{\"rows\": [{\"mois\": \"2026-01-01\", \"region\": \"Nord\", \"ca\": 110, \"nb\": 4}, {\"mois\": \"2026-01-01\", \"region\": \"Sud\", \"ca\": 135, \"nb\": 5}, {\"mois\": \"2026-01-01\", \"region\": \"Est\", \"ca\": 160, \"nb\": 6}, {\"mois\": \"2026-01-01\", \"region\": \"Ouest\", \"ca\": 185, \"nb\": 7}, {\"mois\": \"2026-02-01\", \"region\": \"Nord\", \"ca\": 120, \"nb\": 7}, {\"mois\": \"2026-02-01\", \"region\": \"Sud\", \"ca\": 145, \"nb\": 1}, {\"mois\": \"2026-02-01\", \"region\": \"Est\", \"ca\": 170, \"nb\": 2}, {\"mois\": \"2026-02-01\", \"region\": \"Ouest\", \"ca\": 195, \"nb\": 3}, {\"mois\": \"2026-03-01\", \"region\": \"Nord\", \"ca\": 130, \"nb\": 3}, {\"mois\": \"2026-03-01\", \"region\": \"Sud\", \"ca\": 155, \"nb\": 4}, {\"mois\": \"2026-03-01\", \"region\": \"Est\", \"ca\": 180, \"nb\": 5}, {\"mois\": \"2026-03-01\", \"region\": \"Ouest\", \"ca\": 205, \"nb\": 6}, {\"mois\": \"2026-04-01\", \"region\": \"Nord\", \"ca\": 140, \"nb\": 6}, {\"mois\": \"2026-04-01\", \"region\": \"Sud\", \"ca\": 165, \"nb\": 7}, {\"mois\": \"2026-04-01\", \"region\": \"Est\", \"ca\": 190, \"nb\": 1}, {\"mois\": \"2026-04-01\", \"region\": \"Ouest\", \"ca\": 215, \"nb\": 2}, {\"mois\": \"2026-05-01\", \"region\": \"Nord\", \"ca\": 150, \"nb\": 2}, {\"mois\": \"2026-05-01\", \"region\": \"Sud\", \"ca\": 175, \"nb\": 3}, {\"mois\": \"2026-05-01\", \"region\": \"Est\", \"ca\": 200, \"nb\": 4}, {\"mois\": \"2026-05-01\", \"region\": \"Ouest\", \"ca\": 225, \"nb\": 5}, {\"mois\": \"2026-06-01\", \"region\": \"Nord\", \"ca\": 160, \"nb\": 5}, {\"mois\": \"2026-06-01\", \"region\": \"Sud\", \"ca\": 185, \"nb\": 6}, {\"mois\": \"2026-06-01\", \"region\": \"Est\", \"ca\": 210, \"nb\": 7}, {\"mois\": \"2026-06-01\", \"region\": \"Ouest\", \"ca\": 235, \"nb\": 1}]}"
+        }
+       },
+       {
+        "tagName": "sonic-store",
+        "attributes": {
+         "id": "fichier",
+         "initial": "{\"name\": \"stock.csv\", \"text\": \"produit;prix;stock\\nVis;0,12;500\\n\\u00c9crou;0,08;800\\nRondelle;0,05;1200\\n\"}"
+        }
+       },
+       {
+        "tagName": "sonic-store",
+        "attributes": {
+         "id": "filtre",
+         "initial": "{\"min\": 150}"
+        }
+       },
+       {
+        "tagName": "sonic-sql",
+        "attributes": {
+         "id": "requete",
+         "tables": "{\"v\": \"ventes.rows\", \"stock\": \"fichier\"}",
+         "query": "SELECT region, sum(ca) AS total, count(*) AS mois FROM v WHERE ca >= $min GROUP BY region ORDER BY total DESC",
+         "queries": "{\"stock\": \"SELECT produit, prix * stock AS valeur FROM stock ORDER BY valeur DESC\", \"resume\": \"SUMMARIZE v\"}",
+         "params": "filtre",
+         "out-data-provider": "res"
+        }
+       },
+       {
+        "tagName": "sonic-plot",
+        "attributes": {
+         "id": "barres",
+         "data-provider": "res.rows",
+         "type": "bar",
+         "x": "region",
+         "y": "total",
+         "heading": "CA par région"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
