@@ -35,6 +35,7 @@
     "smoke:ocr": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-ocr.mjs",
     "smoke:sql": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-sql.mjs",
     "smoke:solid": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-solid.mjs",
+    "smoke:stretch": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-stretch.mjs",
     "smoke:vectorize": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-vectorize.mjs",
     "smoke:vector": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-vector.mjs",
     "smoke:plot": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-plot.mjs",
@@ -65,7 +66,7 @@
   },
   "dependencies": {
     "@ladigitale/agent-stack": "github:ladigitale/agent-stack#d68939069d058b2daae79a5f151bee8cc0a363cd",
-    "@supersoniks/creative-stack": "github:ladigitale/creative-stack#504c0d9ac1e3ae52939cbdf8d02f4f7a1d3ad3e9",
+    "@supersoniks/creative-stack": "github:ladigitale/creative-stack#8fb56a2843da7444fd5f8eb0e698f1271a38726d",
     "pixi.js": "8.19.0",
     "three": "0.180.0",
     "maplibre-gl": "5.24.0"
