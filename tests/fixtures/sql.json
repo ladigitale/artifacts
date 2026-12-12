@@ -48,6 +48,22 @@
         }
        },
        {
+        "tagName": "sonic-store",
+        "attributes": {
+         "id": "editeur",
+         "initial": "{\"sql\": \"SELECT count(*) AS n FROM v\"}"
+        }
+       },
+       {
+        "tagName": "sonic-sql",
+        "attributes": {
+         "id": "libre",
+         "tables": "{\"v\": \"ventes.rows\", \"vide\": \"rien\"}",
+         "query-from": "editeur.sql",
+         "out-data-provider": "libre"
+        }
+       },
+       {
         "tagName": "sonic-plot",
         "attributes": {
          "id": "barres",

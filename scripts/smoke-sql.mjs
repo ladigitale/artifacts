@@ -50,7 +50,8 @@ page.on("pageerror", (e) => errors.push(String(e)));
 page.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|Refused|sonic-/i.test(m.text())) errors.push(m.text()); });
 await page.addInitScript(() => {
   window.__s = [];
-  document.addEventListener("sql-state", (e) => { if (e.detail.status === "ready" || e.detail.status === "error") window.__s.push(e.detail); });
+  window.__q = [];
+  document.addEventListener("sql-state", (e) => { if (e.detail.status === "ready" || e.detail.status === "error") (e.composedPath()[0]?.id === "libre" ? window.__q : window.__s).push(e.detail); });
 });
 const waitState = async (n, ms = 120000) => {
   await page.waitForFunction((n) => window.__s.length >= n, n, {timeout: ms}).catch(() => {});
@@ -74,6 +75,20 @@ check("relancée quand le paramètre change", st?.status === "ready" && after < 
 await deepEval(page, "sonic-sql", (el) => { el.setAttribute("query", "COPY v TO 'x.csv'"); return 1; });
 st = await waitState(3, 20000);
 check("écriture refusée par le garde", st?.status === "error" && /COPY|interdit|lecture/i.test(String(st?.error)), String(st?.error));
+// Requête lue dans un DataProvider (éditeur), table branchée sur un DataProvider jamais écrit
+const waitQuery = async (n, ms = 20000) => {
+  await page.waitForFunction((n) => window.__q.length >= n, n, {timeout: ms}).catch(() => {});
+  return page.evaluate(() => window.__q.at(-1));
+};
+let q = await waitQuery(1);
+check("query-from exécutée", q?.status === "ready" && q?.rows?.[0]?.n === 24, JSON.stringify(q?.rows ?? q?.error));
+check("table vide en attente, sans erreur", q?.tables?.vide?.empty === true && !q?.tables?.vide?.error, JSON.stringify(q?.tables?.vide));
+await page.evaluate(() => window.SonicPublisherManager.get("editeur").set({sql: "SELECT * FROM vide"}));
+q = await waitQuery(2);
+check("lecture d'une table vide expliquée", q?.status === "error" && /pas encore de données/.test(String(q?.error)), String(q?.error));
+await page.evaluate(() => window.SonicPublisherManager.get("editeur").set({sql: "DELETE FROM v"}));
+q = await waitQuery(3);
+check("query-from passe par le garde", q?.status === "error" && /lecture/i.test(String(q?.error)), String(q?.error));
 check("aucune erreur JS / CSP", errors.length === 0, errors.join(" | ").slice(0, 400));
 await browser.close();
 server.close();
