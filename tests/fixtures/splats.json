@@ -1,0 +1,35 @@
+{
+ "schema": "artifacts/1",
+ "title": "Splats",
+ "theme": "default",
+ "defaultView": "main",
+ "views": [
+  {
+   "id": "main",
+   "title": "Splats",
+   "root": {
+    "nodes": [
+     {
+      "tagName": "sonic-3d",
+      "attributes": {
+       "id": "capture",
+       "src": "/splats/boule.splat",
+       "dataProvider": "vue",
+       "out-data-provider": "vueOut",
+       "style": "display:block;width:480px;height:360px;background:#000"
+      }
+     },
+     {
+      "tagName": "sonic-3d",
+      "attributes": {
+       "id": "ouvert",
+       "dataProvider": "fichier",
+       "out-data-provider": "ouvertOut",
+       "style": "display:block;width:240px;height:180px"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
