@@ -160,7 +160,8 @@ function touchIconPng(url: string): Promise<string | null> {
  * Couleur du navigateur accordée à l'artefact : sans `icon.background` imposé, le fond réellement peint en haut de
  * l'écran (premier fond opaque sous le point, à travers les shadow roots) devient `theme-color` (Chrome, Android)
  * et le fond de `<html>` (Safari, qui teinte ses barres d'après la page, et le rebond du défilement). Relevé une
- * fois par seconde, page visible seulement : un jeu qui change de fond d'écran en écran reste accordé.
+ * fois par seconde, page visible seulement : un jeu qui change de fond d'écran en écran reste accordé ; quand plus
+ * aucun fond opaque n'est peint en haut, `<html>` reprend le fond du thème.
  */
 let colorTimer: ReturnType<typeof setInterval> | null = null;
 let previousHtmlBg: string | null = null;
@@ -199,7 +200,13 @@ export function paintedBackground(x: number, y: number): string | null {
 function samplePageColor(slug: string, imposed: string | null): void {
   if (document.visibilityState !== "visible") return;
   const color = paintedBackground(window.innerWidth / 2, 1);
-  if (!color || color === lastColor) return;
+  if (!color) {
+    // plus rien d'opaque en haut (bloc sombre aperçu pendant le chargement, écran suivant) : fond du thème
+    if (lastColor && previousHtmlBg !== null) document.documentElement.style.backgroundColor = previousHtmlBg;
+    lastColor = "";
+    return;
+  }
+  if (color === lastColor) return;
   lastColor = color;
   rememberPageColor(slug, color);
   document.documentElement.style.backgroundColor = color;

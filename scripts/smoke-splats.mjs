@@ -5,7 +5,7 @@
  * Lancer   : node scripts/smoke-splats.mjs
  *
  * Sert dist/ avec la CSP de prod + une fausse API publique (tests/fixtures/splats.json) et un fichier .splat
- * synthétique (boule de 4000 splats colorés). Vérifie : Spark chargé en morceau séparé, scène prête, pixels
+ * synthétique (boule de 4000 splats colorés) et tests/fixtures/nebuleuse.spz (SPZ gzip, scripts/gen-nebuleuse-spz.py). Vérifie : Spark chargé en morceau séparé, scène prête, pixels
  * colorés à l'écran (rendu réel par SwiftShader), un fichier ouvert (blob: + nom .splat publié dans la clé asset)
  * affiché aussi, un fichier illisible donne une erreur nommée, aucune erreur JS / CSP.
  */
@@ -42,6 +42,10 @@ const server = http.createServer((q, r) => {
     if (u.pathname.includes("/collections/")) return r.end('{"member":[]}');
     return r.end(JSON.stringify({id: "splats", slug: "splats", title: doc.title, description: "", visibility: "link", document: doc, scriptAssets: [], version: 1, updatedAt: new Date().toISOString(), collections: [], canWrite: false}));
   }
+  if (u.pathname === "/splats/nebuleuse.spz") {
+    r.writeHead(200, {"Content-Type": "application/octet-stream"});
+    return r.end(fs.readFileSync(path.join(ROOT, "tests/fixtures/nebuleuse.spz")));
+  }
   if (u.pathname === "/splats/boule.splat") {
     r.writeHead(200, {"Content-Type": "application/octet-stream"});
     return r.end(SPLAT);
@@ -71,7 +75,7 @@ check("scène de splats prête", s1.status === "ready" && !s1.error, `${s1.statu
 check("Spark chargé dans un morceau séparé", scripts.some((p) => /spark/i.test(p)), scripts.filter((p) => /spark/i.test(p)).join(", ") || scripts.slice(-3).join(", "));
 await page.waitForTimeout(1500);
 
-/** Pixels colorés (splats rouges / bleus) dans la capture d'un élément. */
+/** Part de pixels lumineux (splats sur fond noir) dans la capture d'un élément. */
 async function colored(sel) {
   const png = await page.locator(sel).screenshot();
   return page.evaluate(async (b64) => {
@@ -84,12 +88,12 @@ async function colored(sel) {
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data;
     let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - d[i + 2]) > 60) n++;
+    for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > 70) n++;
     return n / (d.length / 4);
   }, png.toString("base64"));
 }
 const share = await colored("#capture");
-check("splats visibles à l'écran", share > 0.03, `${(share * 100).toFixed(1)} % de pixels colorés`);
+check("splats visibles à l'écran", share > 0.03, `${(share * 100).toFixed(1)} % de pixels lumineux`);
 
 // fichier ouvert : URL blob: sans extension, format pris dans le nom (comme sonic-file-open)
 await page.evaluate(async () => {
@@ -102,6 +106,16 @@ const s2 = await st("ouvertOut");
 check("fichier ouvert (blob: + nom) affiché", s2.status === "ready" && !s2.error, `${s2.status} ${s2.error ?? ""}`);
 const share2 = await colored("#ouvert");
 check("splats du fichier ouvert visibles", share2 > 0.03, `${(share2 * 100).toFixed(1)} %`);
+
+// SPZ (gzip) : nébuleuse procédurale de 9 300 splats
+await page.evaluate(() => window.SonicPublisherManager.get("fichier").set({asset: {url: "/splats/nebuleuse.spz"}}));
+await page.waitForFunction(() => window.SonicPublisherManager.get("ouvertOut").get()?.status === "loading", null, {timeout: 5000}).catch(() => {});
+await page.waitForFunction(() => ["ready", "error"].includes(window.SonicPublisherManager.get("ouvertOut").get()?.status), null, {timeout: 30000}).catch(() => {});
+await page.waitForTimeout(1000);
+const s4 = await st("ouvertOut");
+check("SPZ chargé", s4.status === "ready" && !s4.error, `${s4.status} ${s4.error ?? ""}`);
+const share4 = await colored("#ouvert");
+check("splats SPZ visibles", share4 > 0.02, `${(share4 * 100).toFixed(1)} %`);
 
 // fichier illisible : erreur nommée
 await page.evaluate(() => {
