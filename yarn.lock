@@ -543,9 +543,9 @@
     jsonata "^2.2.2"
     url-pattern "^1.0.3"
 
-"@supersoniks/creative-stack@github:ladigitale/creative-stack#fc37054929ceb1d6d609603b8bc2d7147839ae92":
+"@supersoniks/creative-stack@github:ladigitale/creative-stack#f1822462c6c7b5eb0af798264e451105869866d8":
   version "0.1.0"
-  resolved "https://codeload.github.com/ladigitale/creative-stack/tar.gz/fc37054929ceb1d6d609603b8bc2d7147839ae92"
+  resolved "https://codeload.github.com/ladigitale/creative-stack/tar.gz/f1822462c6c7b5eb0af798264e451105869866d8"
   dependencies:
     "@dimforge/rapier3d-compat" "0.21.0"
     "@dimforge/rapier3d-simd-compat" "0.21.0"
