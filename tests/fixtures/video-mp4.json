@@ -1,0 +1,55 @@
+{
+ "schema": "artifacts/1",
+ "title": "Export MP4",
+ "theme": "default",
+ "defaultView": "main",
+ "views": [
+  {
+   "id": "main",
+   "title": "MP4",
+   "root": {
+    "nodes": [
+     {
+      "tagName": "sonic-store",
+      "attributes": {
+       "id": "ctl",
+       "initial": "{\"start\": 0}"
+      }
+     },
+     {
+      "tagName": "sonic-shader",
+      "attributes": {
+       "id": "fond",
+       "image": "void mainImage(out vec4 c, in vec2 p){ vec2 uv = p / iResolution.xy; c = vec4(0.5 + 0.5 * cos(iTime + uv.xyx + vec3(0, 2, 4)), 1.0); }",
+       "style": "display:block;width:320px;height:180px"
+      }
+     },
+     {
+      "tagName": "sonic-video-export",
+      "attributes": {
+       "id": "film",
+       "source": "#fond",
+       "mode": "offline",
+       "frames": "30",
+       "fps": "30",
+       "width": "320",
+       "height": "180",
+       "container": "mp4",
+       "filename": "degrade",
+       "control": "ctl"
+      }
+     },
+     {
+      "tagName": "sonic-media-download",
+      "attributes": {
+       "id": "dl",
+       "source": "filmState.file",
+       "filename": "degrade",
+       "label": "Télécharger le MP4"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

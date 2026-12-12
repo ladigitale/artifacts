@@ -43,7 +43,9 @@
     "smoke:hero-fluidite": "VITE_API_BASE_URL=http://localhost:4455 yarn build && node scripts/smoke-hero-fluidite.mjs",
     "smoke:onboarding": "VITE_API_BASE_URL=http://localhost:4455 VITE_TADAAA_URL=http://localhost:4455 vite build && node scripts/smoke-onboarding.mjs",
     "smoke:embed-fixed": "VITE_API_BASE_URL=http://localhost:4455 yarn build && node scripts/smoke-embed-fixed.mjs",
-    "smoke:class-fields": "VITE_API_BASE_URL=http://localhost:4455 yarn build && node scripts/smoke-class-fields.mjs"
+    "smoke:class-fields": "VITE_API_BASE_URL=http://localhost:4455 yarn build && node scripts/smoke-class-fields.mjs",
+    "smoke:video-mp4": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-video-mp4.mjs",
+    "smoke:splats": "VITE_API_BASE_URL=http://localhost:4455 vite build && node scripts/smoke-splats.mjs"
   },
   "devDependencies": {
     "@lit-labs/ssr": "^4.1.0",
@@ -63,7 +65,7 @@
   },
   "dependencies": {
     "@ladigitale/agent-stack": "github:ladigitale/agent-stack#d68939069d058b2daae79a5f151bee8cc0a363cd",
-    "@supersoniks/creative-stack": "github:ladigitale/creative-stack#f6d62fe020eb0dc3428e0547cf5de650d92e83a9",
+    "@supersoniks/creative-stack": "github:ladigitale/creative-stack#fc37054929ceb1d6d609603b8bc2d7147839ae92",
     "pixi.js": "8.19.0",
     "three": "0.180.0",
     "maplibre-gl": "5.24.0"
