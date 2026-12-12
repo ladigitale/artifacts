@@ -1,0 +1,68 @@
+{
+ "schema": "artifacts/1",
+ "title": "Objet à imprimer",
+ "theme": "default",
+ "defaultView": "main",
+ "views": [
+  {
+   "id": "main",
+   "title": "Solide",
+   "root": {
+    "nodes": [
+     {
+      "tagName": "div",
+      "attributes": {
+       "style": "display:flex;flex-direction:column;gap:1rem;max-width:48rem;margin:1rem auto;padding:0 1rem"
+      },
+      "nodes": [
+       {
+        "tagName": "sonic-store",
+        "attributes": {
+         "id": "forme",
+         "initial": "{\"model\": {\"parts\": [{\"name\": \"support\", \"color\": \"#d9822b\", \"shape\": {\"difference\": [{\"box\": [60, 40, 8]}, {\"repeat\": {\"node\": {\"cylinder\": {\"h\": 10, \"d\": 4}, \"at\": [8, 8, -1]}, \"count\": 4, \"step\": [14, 0, 0]}}]}}, {\"name\": \"vase\", \"color\": \"#4c8bf5\", \"shape\": {\"extrude\": {\"shape\": {\"polygon\": [[[-10, -10], [10, -10], [10, 10], [-10, 10]], [[-8, -8], [8, -8], [8, 8], [-8, 8]]]}, \"h\": 30, \"twist\": 45}}, \"at\": [90, 20, 0]}]}}"
+        }
+       },
+       {
+        "tagName": "sonic-solid",
+        "attributes": {
+         "id": "calcul",
+         "model-from": "forme",
+         "name": "support",
+         "section": "1",
+         "out-data-provider": "piece"
+        }
+       },
+       {
+        "tagName": "sonic-3d",
+        "attributes": {
+         "id": "apercu",
+         "style": "display:block;height:360px",
+         "out-data-provider": "vue",
+         "dataProvider": "piece"
+        }
+       },
+       {
+        "tagName": "sonic-media-download",
+        "attributes": {
+         "id": "stl",
+         "source": "piece.stl",
+         "filename": "support",
+         "label": "Télécharger le STL"
+        }
+       },
+       {
+        "tagName": "sonic-media-download",
+        "attributes": {
+         "id": "mf",
+         "source": "piece.threemf",
+         "filename": "support",
+         "label": "Télécharger le 3MF"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

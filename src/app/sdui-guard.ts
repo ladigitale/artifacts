@@ -75,6 +75,9 @@ const MAX_AUDIO: Record<string, number> = {
   // Encodeur vidéo et fichier gardés en mémoire.
   "sonic-video-export": 2,
   "sonic-graph": 4,
+  // Moteur SQL (DuckDB-wasm, ~30 Mo et un worker par composant) ; noyau géométrique partagé mais maillages en mémoire.
+  "sonic-sql": 2,
+  "sonic-solid": 4,
 };
 
 /** Accès sensibles : le composant n'est accepté que si le document les déclare dans `capabilities`. */
