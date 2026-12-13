@@ -1,16 +1,19 @@
 /**
- * Contexte du viewer pour `sonic-p2p` (addon creative-stack : salons temps réel).
+ * Contexte du viewer pour `sonic-p2p` (salons temps réel) et `sonic-reconstruct` (envoi de photos à
+ * la reconstruction photogrammétrique du serveur), addons creative-stack.
  *
- * `sonic-p2p` a besoin du slug de l'artefact et de l'origine de l'API Tadaaa. Un document
+ * Ces composants ont besoin du slug de l'artefact et de l'origine de l'API Tadaaa. Un document
  * (donc un agent) ne peut pas les connaître de façon fiable : le slug peut être attribué à la
  * publication, et « même origine » viserait le serveur de fichiers du viewer, pas l'API.
  * Surtout, un `api` libre enverrait pseudo, états partagés et messages à n'importe quel serveur
- * https. Le viewer impose donc ces attributs, quoi que dise le document.
+ * https (et, pour `sonic-reconstruct`, les photos du visiteur). Le viewer impose donc ces attributs,
+ * quoi que dise le document.
  *
  * Aperçu de l'atelier : aucun appel API (comme pour les sinks) ; `artifact` reste vide et le
  * composant annonce « attribut artifact manquant ou invalide » dans son état.
  */
-const P2P_TAG = "sonic-p2p";
+/** Composants qui reçoivent `artifact`, `api` et `link-token` du viewer. */
+const CONTEXT_TAGS = new Set(["sonic-p2p", "sonic-reconstruct"]);
 const MAX_DEPTH = 64;
 
 export type RoomContext = {
@@ -38,7 +41,7 @@ function patchTree(value: unknown, ctx: RoomContext, depth = 0): unknown {
   if (depth > MAX_DEPTH || !value || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map((v) => patchTree(v, ctx, depth + 1));
   let node = value as Node;
-  if (typeof node.tagName === "string" && node.tagName.toLowerCase() === P2P_TAG) node = patchP2p(node, ctx);
+  if (typeof node.tagName === "string" && CONTEXT_TAGS.has(node.tagName.toLowerCase())) node = patchP2p(node, ctx);
   if (Array.isArray(node.nodes)) node = {...node, nodes: patchTree(node.nodes, ctx, depth + 1)};
   return node;
 }
@@ -56,10 +59,12 @@ function patchRoot(root: unknown, ctx: RoomContext): unknown {
   return out;
 }
 
-/** Copie du document dont chaque `sonic-p2p` reçoit `artifact`, `api` et `link-token` du viewer. */
+/** Copie du document dont chaque `sonic-p2p` / `sonic-reconstruct` reçoit `artifact`, `api` et `link-token` du viewer. */
 export function withRoomContext(doc: Record<string, unknown>, ctx: RoomContext): Record<string, unknown> {
   const views = (doc as {views?: unknown}).views;
-  if (!Array.isArray(views) || !JSON.stringify(views).includes(P2P_TAG)) return doc;
+  if (!Array.isArray(views)) return doc;
+  const text = JSON.stringify(views);
+  if (![...CONTEXT_TAGS].some((t) => text.includes(t))) return doc;
   return {
     ...doc,
     views: views.map((v) =>

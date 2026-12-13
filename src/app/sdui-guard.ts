@@ -53,6 +53,9 @@ const MAX_AUDIO: Record<string, number> = {
   "sonic-controller": 2,
   // Un seul salon (connexion Mercure) et un seul verrou par page ; l'API appareil est exclusive.
   "sonic-p2p": 1,
+  // Une tâche de reconstruction suivie et un entraînement WebGPU (mémoire graphique) par page.
+  "sonic-reconstruct": 1,
+  "sonic-splat-train": 1,
   "sonic-pointer-lock": 1,
   "sonic-wake-lock": 1,
   "sonic-orientation": 1,
