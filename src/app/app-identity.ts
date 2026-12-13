@@ -157,11 +157,12 @@ function touchIconPng(url: string): Promise<string | null> {
 }
 
 /**
- * Couleur du navigateur accordée à l'artefact : sans `icon.background` imposé, le fond réellement peint en haut de
- * l'écran (premier fond opaque sous le point, à travers les shadow roots) devient `theme-color` (Chrome, Android)
- * et le fond de `<html>` (Safari, qui teinte ses barres d'après la page, et le rebond du défilement). Relevé une
- * fois par seconde, page visible seulement : un jeu qui change de fond d'écran en écran reste accordé ; quand plus
- * aucun fond opaque n'est peint en haut, `<html>` reprend le fond du thème.
+ * Couleur du navigateur accordée à l'artefact : sans `icon.background` imposé, le fond de page réellement peint en
+ * haut de l'écran (premier fond opaque sous le point qui couvre tout l'écran, à travers les shadow roots) devient
+ * `theme-color` (Chrome, Android) et le fond de `<html>` (Safari, qui teinte ses barres d'après la page, et le
+ * rebond du défilement). Relevé une fois par seconde, page visible seulement : un jeu qui change de fond d'écran en
+ * écran reste accordé, mais une carte, une image ou un bandeau qui passe en haut pendant le défilement ne repeint
+ * pas la page ; quand plus aucun fond de page opaque n'est peint, `<html>` reprend le fond du thème.
  */
 let colorTimer: ReturnType<typeof setInterval> | null = null;
 let previousHtmlBg: string | null = null;
@@ -181,7 +182,19 @@ export function setLoadingPageColor(color: string | null): void {
   document.documentElement.style.backgroundColor = color;
 }
 
-/** Fond opaque peint au point (x, y), en descendant dans les shadow roots, ou `null`. */
+/** Tolérance (px) des bords : arrondis de sous-pixel ; à droite, la barre de défilement du viewer en plus. */
+const EDGE = 2;
+const SCROLLBAR = 20;
+
+/**
+ * Le rectangle couvre-t-il tout l'écran ? Seul un tel élément est un fond de page (cadre de l'artefact, écran plein
+ * d'un jeu) ; une carte, une image ou un bandeau qui défile sous le haut de l'écran n'en est pas un.
+ */
+export function coversViewport(r: {left: number; top: number; right: number; bottom: number}, w = window.innerWidth, h = window.innerHeight): boolean {
+  return r.left <= EDGE && r.top <= EDGE && r.right >= w - SCROLLBAR && r.bottom >= h - EDGE;
+}
+
+/** Fond de page opaque peint au point (x, y), en descendant dans les shadow roots, ou `null`. */
 export function paintedBackground(x: number, y: number): string | null {
   let el: Element | null = document.elementFromPoint(x, y);
   for (let i = 0; el?.shadowRoot && i < 32; i++) {
@@ -191,7 +204,7 @@ export function paintedBackground(x: number, y: number): string | null {
   }
   while (el && el !== document.documentElement) {
     const bg = getComputedStyle(el).backgroundColor;
-    if (opaque(bg)) return bg;
+    if (opaque(bg) && coversViewport(el.getBoundingClientRect())) return bg;
     el = el.parentElement ?? ((el.getRootNode() as ShadowRoot).host ?? null);
   }
   return null;
