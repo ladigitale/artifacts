@@ -4,7 +4,7 @@ import {css} from "lit";
  * Mise en page « affiche » de l'accueil et du parcours « Démarrer ». Toutes les couleurs
  * viennent des jetons du thème courant (`--sc-*`), partagés par tout Artefacts : changer de
  * thème change ces pages comme les autres. `--sc-accent` et les aplats `--sc-deco-*` sont
- * définis par les trois thèmes d'Artefacts (`src/css/themes.css`).
+ * définis par les deux thèmes d'Artefacts (`src/css/themes.css`).
  * Net et de travers : aplats, traits fins, ombres franches, aucune couleur floue.
  */
 export const artStyles = css`

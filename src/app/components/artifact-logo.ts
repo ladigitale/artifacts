@@ -25,11 +25,11 @@ export class ArtifactLogo extends LitElement {
       flex-shrink: 0;
     }
     .mark-bg {
-      fill: var(--sc-primary, #4f1fff);
+      fill: var(--sc-primary, #211c33);
     }
     .mark-fg {
       fill: none;
-      stroke: var(--sc-primary-content, #f8f6ff);
+      stroke: var(--sc-primary-content, #f7f4ee);
       stroke-width: 7;
       stroke-linecap: round;
       stroke-linejoin: round;
@@ -39,7 +39,7 @@ export class ArtifactLogo extends LitElement {
       font-weight: 700;
       font-size: var(--artifact-logo-fs, 1.35rem);
       letter-spacing: -0.04em;
-      color: var(--sc-base-900, #100e1a);
+      color: var(--sc-base-900, #211c33);
     }
   `;
 
