@@ -1,5 +1,5 @@
 import {loadApiBaseUrl, normalizeApiBase} from "./cloud/api-base";
-import {documentPageColors, rememberPageColor} from "./page-color";
+import {documentPageColors, forgetPageColor, rememberPageColor} from "./page-color";
 
 /**
  * Identité d'application d'un artefact ouvert en page (jamais en intégration ni en aperçu) : titre de l'onglet,
@@ -167,6 +167,11 @@ function touchIconPng(url: string): Promise<string | null> {
 let colorTimer: ReturnType<typeof setInterval> | null = null;
 let previousHtmlBg: string | null = null;
 let lastColor = "";
+/** Vue rendue (`artifact-rendered`) : avant, l'absence de fond de page ne dit rien de l'artefact. */
+let pageRendered = false;
+const onRendered = () => {
+  pageRendered = true;
+};
 
 function opaque(color: string): boolean {
   const m = /^rgba?\(([^)]+)\)$/.exec(color);
@@ -214,9 +219,12 @@ function samplePageColor(slug: string, imposed: string | null): void {
   if (document.visibilityState !== "visible") return;
   const color = paintedBackground(window.innerWidth / 2, 1);
   if (!color) {
-    // plus rien d'opaque en haut (bloc sombre aperçu pendant le chargement, écran suivant) : fond du thème
-    if (lastColor && previousHtmlBg !== null) document.documentElement.style.backgroundColor = previousHtmlBg;
+    // plus rien d'opaque en haut (bloc sombre aperçu pendant le chargement, écran suivant) : fond du thème. Vue
+    // rendue sans fond de page : la couleur mémorisée (posée sur <html> au chargement) ne décrit plus la page.
+    if (!pageRendered) return;
+    if ((lastColor || document.documentElement.style.backgroundColor) && previousHtmlBg !== null) document.documentElement.style.backgroundColor = previousHtmlBg;
     lastColor = "";
+    forgetPageColor(slug);
     return;
   }
   if (color === lastColor) return;
@@ -229,6 +237,7 @@ function samplePageColor(slug: string, imposed: string | null): void {
 function followPageColor(slug: string, imposed: string | null): void {
   stopPageColor(false);
   previousHtmlBg ??= document.documentElement.style.backgroundColor;
+  window.addEventListener("artifact-rendered", onRendered, {once: true});
   colorTimer = setInterval(() => samplePageColor(slug, imposed), 1000);
   requestAnimationFrame(() => samplePageColor(slug, imposed));
 }
@@ -237,6 +246,8 @@ function stopPageColor(restore: boolean): void {
   if (colorTimer !== null) clearInterval(colorTimer);
   colorTimer = null;
   lastColor = "";
+  pageRendered = false;
+  window.removeEventListener("artifact-rendered", onRendered);
   if (!restore) return;
   if (previousHtmlBg !== null) document.documentElement.style.backgroundColor = previousHtmlBg;
   previousHtmlBg = null;

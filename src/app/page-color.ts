@@ -53,6 +53,14 @@ export function rememberPageColor(slug: string, color: string): void {
   }
 }
 
+export function forgetPageColor(slug: string): void {
+  try {
+    localStorage.removeItem(KEY + slug);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 /** Luminance relative approchée (0 noir, 1 blanc) d'une couleur CSS, ou `null` si elle n'est pas lisible ici. */
 function luminance(color: string): number | null {
   let r: number, g: number, b: number;
