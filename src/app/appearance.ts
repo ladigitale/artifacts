@@ -1,5 +1,5 @@
 /**
- * Apparence d'Artefacts : trois thèmes propres (`src/app/themes.ts`, `src/css/themes.css`),
+ * Apparence d'Artefacts : deux thèmes propres, un clair et un sombre (`src/app/themes.ts`, `src/css/themes.css`),
  * indépendants du thème choisi dans Tadaaa. Le choix vit dans ce navigateur (localStorage) ;
  * `?theme=` le remplace pour une visite (lien de démonstration, intégration).
  */

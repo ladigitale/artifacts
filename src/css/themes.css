@@ -1,16 +1,17 @@
 /**
- * Thèmes d'Artefacts : trois, propres à Artefacts, indépendants du catalogue de Tadaaa.
+ * Thèmes d'Artefacts : deux, un clair et un sombre, propres à Artefacts, indépendants du catalogue de Tadaaa.
  * Chacun passe 4,5:1 sur toutes les paires texte / fond et contenu / bouton
  * (vérification : `node scripts/check-theme-contrast.mjs`).
  *
  * Jetons en plus de Concorde : `--sc-accent` (rehauts), `--sc-deco-1..4` et `--sc-deco-content`
- * (aplats décoratifs, jamais porteurs de sens). Rouge et bleu restent réservés à danger et info.
+ * (aplats décoratifs, jamais porteurs de sens). L'accent est un orange ; danger tire vers le carmin pour
+ * ne pas se confondre avec lui. Rouge et bleu restent réservés à danger et info.
  *
- * Les anciens identifiants (thèmes Tadaaa) restent acceptés : intégrations `data-theme="dark"`,
- * `?theme=`, préférences enregistrées. Sombres → Nuit, clairs → Affiche.
+ * Les anciens identifiants (thèmes Tadaaa, Citron) restent acceptés : intégrations `data-theme="dark"`,
+ * `?theme=`, préférences enregistrées. Sombres → `nuit`, clairs → `affiche`.
  */
 
-/* Affiche — Papier chaud, encre, accent acide */
+/* Clair (`affiche`) — Papier, encre aubergine, accent orange, corail, lilas, soleil et menthe */
 html[data-theme="affiche"],
 html[data-theme="default"],
 html[data-theme="matcha"],
@@ -19,6 +20,7 @@ html[data-theme="cafe"],
 html[data-theme="lavande"],
 html[data-theme="encre"],
 html[data-theme="windows"],
+html[data-theme="citron"],
 html[data-theme="affiche"] sonic-theme,
 html[data-theme="affiche"] ssr-sonic-theme,
 html[data-theme="default"] sonic-theme,
@@ -34,36 +36,38 @@ html[data-theme="lavande"] ssr-sonic-theme,
 html[data-theme="encre"] sonic-theme,
 html[data-theme="encre"] ssr-sonic-theme,
 html[data-theme="windows"] sonic-theme,
-html[data-theme="windows"] ssr-sonic-theme {
+html[data-theme="windows"] ssr-sonic-theme,
+html[data-theme="citron"] sonic-theme,
+html[data-theme="citron"] ssr-sonic-theme {
   color-scheme: light;
-  --sc-base: #fffdf7;
-  --sc-base-content: #17130e;
-  --sc-base-50: #f3ede1;
-  --sc-base-100: #e6dece;
-  --sc-base-200: #d2c8b4;
-  --sc-base-300: #b0a48e;
-  --sc-base-400: #857a66;
-  --sc-base-500: #5f5647;
-  --sc-base-600: #453e33;
-  --sc-base-700: #2e2922;
-  --sc-base-800: #1f1b16;
-  --sc-base-900: #17130e;
-  --sc-primary: #17130e;
-  --sc-primary-content: #fffdf7;
-  --sc-accent: #d7f23f;
-  --sc-accent-content: #17130e;
-  --sc-deco-1: #ff5fa2;
-  --sc-deco-2: #19d3c5;
-  --sc-deco-3: #ffd23f;
-  --sc-deco-4: #ff8a3d;
-  --sc-deco-content: #17130e;
-  --sc-info: #1f5fc4;
+  --sc-base: #fffdf9;
+  --sc-base-content: #211c33;
+  --sc-base-50: #f7f4ee;
+  --sc-base-100: #ece6da;
+  --sc-base-200: #d8d1c4;
+  --sc-base-300: #b5adb4;
+  --sc-base-400: #8a8298;
+  --sc-base-500: #625c76;
+  --sc-base-600: #4b4560;
+  --sc-base-700: #373149;
+  --sc-base-800: #2a243d;
+  --sc-base-900: #211c33;
+  --sc-primary: #211c33;
+  --sc-primary-content: #f7f4ee;
+  --sc-accent: #ff6b2c;
+  --sc-accent-content: #211c33;
+  --sc-deco-1: #ff9e8a;
+  --sc-deco-2: #b7a3ff;
+  --sc-deco-3: #ffce47;
+  --sc-deco-4: #5ad1b3;
+  --sc-deco-content: #211c33;
+  --sc-info: #2b55b5;
   --sc-info-content: #ffffff;
   --sc-success: #177a40;
   --sc-success-content: #ffffff;
-  --sc-warning: #e08a00;
-  --sc-warning-content: #1c1100;
-  --sc-danger: #c62a1f;
+  --sc-warning: #e9ae00;
+  --sc-warning-content: #211c33;
+  --sc-danger: #b0123f;
   --sc-danger-content: #ffffff;
   --sc-rounded: 0.375rem;
   --sc-border-width: 1px;
@@ -72,7 +76,7 @@ html[data-theme="windows"] ssr-sonic-theme {
   --sc-headings-font-family: var(--sc-font-family-headings);
 }
 
-/* Nuit — Encre profonde, papier, aplats fluo */
+/* Sombre (`nuit`) — Aubergine profond, papier, accent orange, mêmes aplats */
 html[data-theme="nuit"],
 html[data-theme="dark"],
 html[data-theme="dracula"],
@@ -98,76 +102,35 @@ html[data-theme="coraline"] ssr-sonic-theme,
 html[data-theme="crepuscule"] sonic-theme,
 html[data-theme="crepuscule"] ssr-sonic-theme {
   color-scheme: dark;
-  --sc-base: #1d1813;
-  --sc-base-content: #f6efe2;
-  --sc-base-50: #120f0b;
-  --sc-base-100: #2a241d;
-  --sc-base-200: #3a3228;
-  --sc-base-300: #51473a;
-  --sc-base-400: #776b5a;
-  --sc-base-500: #a39682;
-  --sc-base-600: #c8bca8;
-  --sc-base-700: #e2d8c6;
-  --sc-base-800: #efe7d8;
-  --sc-base-900: #f6efe2;
-  --sc-primary: #f6efe2;
-  --sc-primary-content: #120f0b;
-  --sc-accent: #d7f23f;
-  --sc-accent-content: #120f0b;
-  --sc-deco-1: #ff6fb0;
-  --sc-deco-2: #2fe0d2;
-  --sc-deco-3: #ffd84d;
-  --sc-deco-4: #ff9a52;
-  --sc-deco-content: #120f0b;
-  --sc-info: #7db2ff;
+  --sc-base: #2a2440;
+  --sc-base-content: #f7f4ee;
+  --sc-base-50: #211c33;
+  --sc-base-100: #342d4c;
+  --sc-base-200: #443c5e;
+  --sc-base-300: #5a5272;
+  --sc-base-400: #837a9c;
+  --sc-base-500: #a59dbb;
+  --sc-base-600: #cfc8de;
+  --sc-base-700: #ddd7e8;
+  --sc-base-800: #ece8f1;
+  --sc-base-900: #f7f4ee;
+  --sc-primary: #f7f4ee;
+  --sc-primary-content: #211c33;
+  --sc-accent: #ff8548;
+  --sc-accent-content: #211c33;
+  --sc-deco-1: #db6a6a;
+  --sc-deco-2: #a48bff;
+  --sc-deco-3: #ffd45c;
+  --sc-deco-4: #5fdcbd;
+  --sc-deco-content: #211c33;
+  --sc-info: #8db4ff;
   --sc-info-content: #0b1626;
   --sc-success: #4fd88f;
   --sc-success-content: #06210f;
-  --sc-warning: #ffb84d;
+  --sc-warning: #ffc94d;
   --sc-warning-content: #221300;
-  --sc-danger: #ff7a6b;
-  --sc-danger-content: #2a0702;
-  --sc-rounded: 0.375rem;
-  --sc-border-width: 1px;
-  --sc-font-family-base: "DM Sans", ui-sans-serif, sans-serif;
-  --sc-font-family-headings: "Bricolage Grotesque", ui-sans-serif, sans-serif;
-  --sc-headings-font-family: var(--sc-font-family-headings);
-}
-
-/* Citron — Jaune franc, encre, rose et turquoise */
-html[data-theme="citron"],
-html[data-theme="citron"] sonic-theme,
-html[data-theme="citron"] ssr-sonic-theme {
-  color-scheme: light;
-  --sc-base: #fffcea;
-  --sc-base-content: #17130e;
-  --sc-base-50: #ffef8a;
-  --sc-base-100: #f5df5e;
-  --sc-base-200: #e3c93a;
-  --sc-base-300: #c0a72a;
-  --sc-base-400: #8e7b22;
-  --sc-base-500: #665a1d;
-  --sc-base-600: #4a4219;
-  --sc-base-700: #302b14;
-  --sc-base-800: #211d10;
-  --sc-base-900: #17130e;
-  --sc-primary: #17130e;
-  --sc-primary-content: #fffcea;
-  --sc-accent: #ff4f9a;
-  --sc-accent-content: #17130e;
-  --sc-deco-1: #ff4f9a;
-  --sc-deco-2: #19d3c5;
-  --sc-deco-3: #ffffff;
-  --sc-deco-4: #ff8a3d;
-  --sc-deco-content: #17130e;
-  --sc-info: #1d56b0;
-  --sc-info-content: #ffffff;
-  --sc-success: #166b39;
-  --sc-success-content: #ffffff;
-  --sc-warning: #e08a00;
-  --sc-warning-content: #1c1100;
-  --sc-danger: #b8231a;
-  --sc-danger-content: #ffffff;
+  --sc-danger: #ff7d9c;
+  --sc-danger-content: #2a0712;
   --sc-rounded: 0.375rem;
   --sc-border-width: 1px;
   --sc-font-family-base: "DM Sans", ui-sans-serif, sans-serif;

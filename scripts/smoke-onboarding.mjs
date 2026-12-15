@@ -29,7 +29,7 @@ const server = http.createServer((q, r) => {
   if (u.pathname === "/api/appearance") {
     // Compte resté sur le « default » de Tadaaa (violet) ; le thème maison est servi à la demande.
     const id = u.searchParams.get("theme") || "default";
-    const primary = id === "affiche" ? "#17130e" : "#4f1fff";
+    const primary = id === "affiche" ? "#211c33" : "#4f1fff";
     return json(r, {themeId: id, label: id, dark: false, vars: {"--sc-primary": primary}, fontsCssUrl: null, shell: {contentMaxWidth: "72rem", menuPosition: "start"}});
   }
   if (u.pathname.startsWith("/api/")) return json(r, {configured: false, serverKeyAvailable: false, member: []});
@@ -59,7 +59,7 @@ page.on("pageerror", (e) => errors.push(String(e)));
 await page.goto(`${origin}/`);
 await page.waitForTimeout(1200);
 const themeOf = (p) => p.evaluate(() => `${document.documentElement.getAttribute("data-theme")} ${getComputedStyle(document.documentElement).getPropertyValue("--sc-primary").trim()}`);
-check("accueil : thème maison appliqué", (await themeOf(page)) === "affiche #17130e", await themeOf(page));
+check("accueil : thème maison appliqué", (await themeOf(page)) === "affiche #211c33", await themeOf(page));
 const cards = await q(page, "a[data-featured]");
 check("accueil : vitrine de 11 artefacts", cards.length === 11, cards.map((c) => c.href).join(" "));
 await page.waitForTimeout(2500);
@@ -88,7 +88,7 @@ await shot(page, "accueil.png");
 await click(page, "[data-cta='start']");
 await page.waitForTimeout(600);
 check("accueil : Commencer mène à /demarrer", new URL(page.url()).pathname === "/demarrer", page.url());
-check("/demarrer : même thème que l'accueil", (await themeOf(page)) === "affiche #17130e", await themeOf(page));
+check("/demarrer : même thème que l'accueil", (await themeOf(page)) === "affiche #211c33", await themeOf(page));
 
 // Hors connexion
 let steps = await q(page, "li.step");
@@ -111,7 +111,7 @@ page2.on("pageerror", (e) => errors.push(String(e)));
 await page2.goto(`${origin}/cloud?next=%2Fdemarrer&handoff=abc`);
 await page2.waitForTimeout(1800);
 check("retour de confirmation : arrive sur /demarrer", new URL(page2.url()).pathname === "/demarrer", page2.url());
-check("connecté, compte en thème « default » : thème maison conservé", (await themeOf(page2)) === "affiche #17130e", await themeOf(page2));
+check("connecté, compte en thème « default » : thème maison conservé", (await themeOf(page2)) === "affiche #211c33", await themeOf(page2));
 steps = await q(page2, "li.step");
 check("connecté : étape 1 faite, étape 2 active", steps.map((s) => s.state).join(",") === "done,current,todo", steps.map((s) => s.state).join(","));
 check("l'onglet choisi est retenu", (await q(page2, "[data-client='claude-code']"))[0]?.selected === "true");
@@ -144,14 +144,14 @@ const link = (await q(page2, "[data-first-artifact] a.link"))[0];
 check("lien de l'artefact affiché", link?.href === `${origin}/quiz-chateaux`, link?.href);
 await shot(page2, "demarrer-publie.png");
 
-// Thèmes : trois, choisis ici, retenus d'une page à l'autre ; anciens identifiants ramenés au plus proche.
+// Thèmes : deux, choisis ici, retenus d'une page à l'autre ; anciens identifiants ramenés au plus proche.
 const tp = await ctx.newPage();
 tp.on("pageerror", (e) => errors.push(String(e)));
 await tp.goto(`${origin}/`);
 await tp.waitForTimeout(1200);
-const opts = await q(tp, "artifact-theme-switcher .opt, .opt");
-check("sélecteur : trois thèmes", opts.length === 3, opts.map((o) => o.text).join(" / "));
-await tp.evaluate(new Function(`${deepFn} const b = deep(document, ".opt").find((e) => e.textContent.includes("Nuit")); b.click();`));
+const opts = await q(tp, "sonic-menu-item[role=menuitemradio]");
+check("sélecteur : deux thèmes", opts.length === 2, opts.map((o) => o.text).join(" / "));
+await tp.evaluate(new Function(`${deepFn} const b = deep(document, "sonic-menu-item[role=menuitemradio]").find((e) => e.textContent.includes("Sombre")); b.click();`));
 await tp.waitForTimeout(300);
 check("choisir Nuit l'applique", (await themeOf(tp)).startsWith("nuit "), await themeOf(tp));
 await tp.goto(`${origin}/demarrer`);
@@ -164,6 +164,10 @@ check("ancien thème sombre (dracula) → Nuit", (await themeOf(tp)).startsWith(
 await tp.goto(`${origin}/?theme=matcha`);
 await tp.waitForTimeout(800);
 check("ancien thème clair (?theme=matcha) → Affiche", (await themeOf(tp)).startsWith("affiche "), await themeOf(tp));
+await tp.evaluate(() => localStorage.setItem("artifacts-theme", "citron"));
+await tp.goto(`${origin}/`);
+await tp.waitForTimeout(800);
+check("ancien Citron enregistré → clair", (await themeOf(tp)).startsWith("affiche "), await themeOf(tp));
 await tp.evaluate(() => localStorage.removeItem("artifacts-theme"));
 await tp.close();
 
