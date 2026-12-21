@@ -56,6 +56,8 @@ const MAX_AUDIO: Record<string, number> = {
   // Une tâche de reconstruction suivie et un entraînement WebGPU (mémoire graphique) par page.
   "sonic-reconstruct": 1,
   "sonic-splat-train": 1,
+  // Garde en mémoire les images extraites d'une vidéo (JPEG pleine taille) : deux au plus.
+  "sonic-video-frames": 2,
   "sonic-pointer-lock": 1,
   "sonic-wake-lock": 1,
   "sonic-orientation": 1,
