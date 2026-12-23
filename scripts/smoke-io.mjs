@@ -6,7 +6,7 @@
  *
  * Vérifie : run serveur (`?run=&rt=`) — entrée lue sur l'API et envoyée au store, aucune sortie
  * avant `when`, sortie publiée une seule fois au clic « Valider », bandeau d'état, événement
- * `artifact-output` ; run déjà terminé (bandeau, rien d'envoyé) ; embed avec entrée locale
+ * `artifact-output` ; entrée du lien (`?in=`) ; run déjà terminé (bandeau, rien d'envoyé) ; embed avec entrée locale
  * (`data-input`) — événement sur <artifact-embed>, aucun appel aux runs.
  */
 import http from "node:http";
@@ -152,6 +152,20 @@ const before = runGets.length;
 await page.goto(`http://localhost:${PORT}/io`);
 await page.waitForTimeout(1500);
 check("sans run : ni bandeau ni appel", (await deepText(page, ".artifact-io-status")).length === 0 && runGets.length === before);
+
+// 3 bis. Entrée portée par le lien (`?in=`) : envoyée au store, retirée de l'adresse, jamais de run
+const link = await browser.newPage();
+link.on("pageerror", (e) => errors.push(String(e)));
+await link.goto(`http://localhost:${PORT}/io?k=lien&in=${encodeURIComponent('{"values":[4,5]}')}`);
+await link.waitForTimeout(1800);
+check("?in= : entrée envoyée au store (9)", (await deepText(link, "#total"))[0]?.text === "9", JSON.stringify(await deepText(link, "#total")));
+check("?in= : retirée de l'adresse, jeton gardé", new URL(link.url()).search === "?k=lien", link.url());
+check("artifactPage.url : adresse partageable", (await deepText(link, "#adresse"))[0]?.text === `http://localhost:${PORT}/io?k=lien`, JSON.stringify(await deepText(link, "#adresse")));
+check("?in= : ni bandeau ni appel", (await deepText(link, ".artifact-io-status")).length === 0 && runGets.length === before);
+await link.goto(`http://localhost:${PORT}/io?in=pas-du-json`);
+await link.waitForTimeout(1500);
+check("?in= invalide : ignorée", (await deepText(link, "#total"))[0]?.text === "" && new URL(link.url()).search === "");
+await link.close();
 
 // 4. Embed, entrée locale
 const host = await browser.newPage();

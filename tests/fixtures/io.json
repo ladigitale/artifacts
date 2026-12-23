@@ -35,6 +35,19 @@
             ]
           },
           {
+            "tagName": "p",
+            "nodes": [
+              {
+                "tagName": "sonic-value",
+                "attributes": {
+                  "id": "adresse",
+                  "dataProvider": "artifactPage",
+                  "key": "url"
+                }
+              }
+            ]
+          },
+          {
             "tagName": "sonic-action",
             "attributes": {
               "target": "calc",

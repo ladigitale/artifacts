@@ -15,7 +15,7 @@ import {loadApiBaseUrl, normalizeApiBase} from "./cloud/api-base";
  * Deux sources d'entrée :
  * - un run serveur (`?run=<id>&rt=<jeton>` sur la page, ou `run` / `run-token` sur
  *   <artifact-embed>) : l'entrée est lue sur l'API, la sortie y est publiée et termine le run ;
- * - une entrée locale (`input` sur <artifact-embed>) : rien n'est envoyé au serveur.
+ * - une entrée locale (`input` sur <artifact-embed>, ou `?in=<JSON>` sur la page) : rien n'est envoyé au serveur.
  *
  * L'entrée part au store `input.store` en action `{type: input.action ?? "io:input", payload}`.
  * La sortie (`output.from`) est prise quand `output.when` (JSONata sur l'état du DataProvider lu)
@@ -290,6 +290,30 @@ export function runFromLocation(search: string): {id: string; token: string} | n
   const id = q.get("run") ?? "";
   const token = q.get("rt") ?? "";
   return /^[0-9a-fA-F-]{36}$/.test(id) && token ? {id, token} : null;
+}
+
+/** Taille maximale de `?in=` (caractères de JSON). */
+const MAX_LINK_INPUT = 8192;
+
+/** Entrée portée par le lien : `?in=<objet JSON>`, envoyée au store `io.input.store`. `undefined` si absente ou invalide. */
+export function inputFromLocation(search: string): Record<string, unknown> | undefined {
+  const raw = new URLSearchParams(search).get("in");
+  if (!raw || raw.length > MAX_LINK_INPUT) return undefined;
+  try {
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Adresse à partager : la page et son jeton de lien, sans run, entrée, sauvegarde ni jeton de lecture. */
+export function shareablePageUrl(href: string): string {
+  const u = new URL(href);
+  const k = u.searchParams.get("k");
+  u.search = k ? new URLSearchParams({k}).toString() : "";
+  u.hash = "";
+  return u.toString();
 }
 
 type PublicRun = {runId: string; status: string; input?: unknown};
