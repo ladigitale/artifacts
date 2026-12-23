@@ -34,13 +34,13 @@ import {startPlaces, type PlacesDef} from "../places";
 import {isApiSource, startApiSource, type ApiSourceDef} from "../api-sources";
 import {persistDecl, persistKey, plain, readSaved, writeSaved} from "../persist";
 import {OnlineSave, onlineDecl} from "../online-save";
-import {mapPath, runFromLocation, startIoRun, waitForStore, type IoDef, type IoStatus} from "../io-run";
+import {mapPath, inputFromLocation, runFromLocation, shareablePageUrl, startIoRun, waitForStore, type IoDef, type IoStatus} from "../io-run";
 import {claimPair, DESK_ROLE, joinStream, pairFromLocation, pairRoles, requestDesk, requestPair, RunStream, watchFromLocation, type PairInfo, type StreamJoin} from "../run-stream";
 import {applyPatch, type PatchOp} from "../json-patch";
 import {applyDocFontFiles, applyDocFonts, applyThemeFamilies} from "../doc-fonts";
 import {claimNamespace, transformDocument, type NamespaceClaim} from "../doc-transform";
 import {withRoomContext} from "../room-context";
-import {MESSAGE_DP, RUN_DP, VIEW_DP, declaredNames, nsName, nsTree, nsValue} from "../dp-namespace";
+import {MESSAGE_DP, PAGE_DP, RUN_DP, VIEW_DP, declaredNames, nsName, nsTree, nsValue} from "../dp-namespace";
 import {startUsage} from "../usage";
 import "./artifact-message-form";
 import {dp, set} from "@supersoniks/concorde/utils";
@@ -629,7 +629,7 @@ export class ArtifactViewer extends LitElement {
 
   /**
    * Contrat `io` : entrée d'un run (`?run=&rt=` sur la page, `run` / `run-token` ou `input` en
-   * embed) envoyée au store, sortie émise (`artifact-output`) et publiée quand `when` est vraie.
+   * embed, `?in=` sur la page) envoyée au store, sortie émise (`artifact-output`) et publiée quand `when` est vraie.
    */
   private startIo(stream: {join: StreamJoin; target: {id: string; token: string; role: "performer" | "watcher"}} | null = null) {
     const io = (this.data?.document as {io?: IoDef} | undefined)?.io;
@@ -651,7 +651,14 @@ export class ArtifactViewer extends LitElement {
         return;
       }
     }
-    // Page complète sans run : rien. Intégré (embed, atelier) : la sortie est émise même sans entrée.
+    if (!run && !this.embedded && !this.previewDocument && io.input?.store && new URLSearchParams(location.search).has("in")) {
+      input = inputFromLocation(location.search);
+      // L'entrée ne sert qu'une fois : recharger la page garde ce que la personne a changé depuis.
+      const url = new URL(location.href);
+      url.searchParams.delete("in");
+      history.replaceState(history.state, "", url.toString());
+    }
+    // Page complète sans run ni entrée : rien. Intégré (embed, atelier) : la sortie est émise même sans entrée.
     if (!run && input === undefined && !this.embedded) return;
     const ctl: {finish?: () => void} = {};
     this.stopIo = startIoRun({
@@ -848,6 +855,7 @@ export class ArtifactViewer extends LitElement {
       if (!this.previewDocument && !this.embedded) {
         warmOfflineCache(documentUrls(fetched.document, (fetched.scriptAssets ?? []).flatMap((a) => [a.src, ...(a.css ?? [])])));
       }
+      if (!this.previewDocument && !this.embedded) set(this.n(PAGE_DP), {url: shareablePageUrl(location.href)} as never);
       this.syncViewFromHash();
       this.watchView();
       if (this.viewId) this.publishView(this.viewId);
