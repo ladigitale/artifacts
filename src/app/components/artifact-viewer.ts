@@ -116,6 +116,9 @@ type StoreDef = {
   budgetMs?: number;
   bootAction?: string;
   historySkip?: string;
+  /** Types d'action dont seule la dernière compte, et DataProvider mis à `{on:true}` pendant leur calcul. */
+  latest?: string;
+  pending?: string;
   /** Taille maximale de l'état (octets, JSON) : 256 Ko par défaut, 1,2 Mo au plus (images d'un monde). */
   maxStateBytes?: number;
 };
@@ -1561,6 +1564,8 @@ export class ArtifactViewer extends LitElement {
             boot-action=${def.bootAction ?? ""}
             persist=${this.persistKeyOf(id)}
             history-skip=${def.historySkip ?? ""}
+            latest=${def.latest ?? ""}
+            pending=${def.pending ? this.n(def.pending) : ""}
             max-state-bytes=${Number.isInteger(def.maxStateBytes) && (def.maxStateBytes as number) > 0 ? Math.min(def.maxStateBytes as number, 1200 * 1024) : 256 * 1024}
           ></sonic-store>`;
         })}
