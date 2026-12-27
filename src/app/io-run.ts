@@ -293,7 +293,7 @@ export function runFromLocation(search: string): {id: string; token: string} | n
 }
 
 /** Taille maximale de `?in=` (caractères de JSON). */
-const MAX_LINK_INPUT = 8192;
+const MAX_LINK_INPUT = 32768;
 
 /** Entrée portée par le lien : `?in=<objet JSON>`, envoyée au store `io.input.store`. `undefined` si absente ou invalide. */
 export function inputFromLocation(search: string): Record<string, unknown> | undefined {
