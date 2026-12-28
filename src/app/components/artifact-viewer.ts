@@ -858,7 +858,8 @@ export class ArtifactViewer extends LitElement {
       if (!this.previewDocument && !this.embedded) {
         warmOfflineCache(documentUrls(fetched.document, (fetched.scriptAssets ?? []).flatMap((a) => [a.src, ...(a.css ?? [])])));
       }
-      if (!this.previewDocument && !this.embedded) set(this.n(PAGE_DP), {url: shareablePageUrl(location.href)} as never);
+      const lang = (navigator.language || "").split("-")[0].toLowerCase();
+      set(this.n(PAGE_DP), (this.previewDocument || this.embedded ? {lang} : {lang, url: shareablePageUrl(location.href)}) as never);
       this.syncViewFromHash();
       this.watchView();
       if (this.viewId) this.publishView(this.viewId);

@@ -44,6 +44,14 @@
                   "dataProvider": "artifactPage",
                   "key": "url"
                 }
+              },
+              {
+                "tagName": "sonic-value",
+                "attributes": {
+                  "id": "langue",
+                  "dataProvider": "artifactPage",
+                  "key": "lang"
+                }
               }
             ]
           },
