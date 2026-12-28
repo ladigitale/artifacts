@@ -16,7 +16,7 @@ const STORE_TAG = "sonic-store";
 export const VIEW_DP = "artifactView";
 /** Run en cours, publié par le viewer : `{runId, role, watchUrl, status}` (lien « regarder », QR code). */
 export const RUN_DP = "artifactRun";
-/** Adresse partageable de la page, publiée par le viewer : `{url}` (jeton `k` compris, sans run ni entrée). Absent en aperçu et en intégration. */
+/** Page du lecteur, publiée par le viewer : `{lang, url}` — langue du navigateur (`fr`, `en`…) et adresse partageable (jeton `k` compris, sans run ni entrée ; pas de `url` en aperçu ni en intégration). */
 export const PAGE_DP = "artifactPage";
 /** Store du viewer : `sonic-action target="artifactMessage" type="open"` ouvre le formulaire de message (`data.messages.enabled`). */
 export const MESSAGE_DP = "artifactMessage";
