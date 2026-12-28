@@ -21,7 +21,7 @@ import {sduiToTemplate} from "@supersoniks/concorde/core/components/functional/s
 import Format from "@supersoniks/concorde/core/utils/Format";
 import "../app/concorde-elements";
 import {guardDocument} from "../app/sdui-guard";
-import {VIEW_DP} from "../app/dp-namespace";
+import {PAGE_DP, VIEW_DP} from "../app/dp-namespace";
 import {applySafeTransforms, type TransformMap} from "../app/jsonata-safe";
 import {collectDerivations, runDerivations} from "./derivations";
 import {installServerIf} from "./server-if";
@@ -113,7 +113,7 @@ export function inert(html: string): string {
 }
 
 /** HTML de la vue par défaut, ou `{skipped}` (garde-fou, vue A2UI, pas de vue, `page.ssr: false`, scène, rendu vide). */
-export async function renderArtifact(doc: Doc): Promise<SsrResult> {
+export async function renderArtifact(doc: Doc, opts: {lang?: string} = {}): Promise<SsrResult> {
   if (!doc || typeof doc !== "object") return {skipped: "document"};
   if (guardDocument(doc).length) return {skipped: "guard"};
   const head = fontHead(doc);
@@ -137,6 +137,8 @@ export async function renderArtifact(doc: Doc): Promise<SsrResult> {
     if (value !== undefined && value !== null) PublisherManager.get(name).set(value);
   }
   PublisherManager.get(VIEW_DP).set({view: view.id ?? ""});
+  // Langue du navigateur (Tadaaa la lit dans la requête), comme le viewer la publie.
+  if (typeof opts.lang === "string" && /^[a-z]{2}$/.test(opts.lang)) PublisherManager.get(PAGE_DP).set({lang: opts.lang});
   await runDerivations(collectDerivations(view.root));
   resolveDataBindings(view.root);
   applyClientDefaults(view.root);

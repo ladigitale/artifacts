@@ -675,6 +675,12 @@ export async function postIntakeRecord(
   throw new IntakeError(message, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
 }
 
+/** Valide ou retire un envoi d'une collecte `moderated` (éditeur connecté du jeu ; refusé par l'API sinon). */
+export async function moderateIntakeRecord(slug: string, collection: string, record: string, op: "approve" | "delete"): Promise<void> {
+  const path = `/artifacts/${encodeURIComponent(slug)}/collections/${encodeURIComponent(collection)}/records/${encodeURIComponent(record)}`;
+  await apiFetch<unknown>(op === "approve" ? `${path}/approve` : path, {method: op === "approve" ? "POST" : "DELETE"});
+}
+
 /**
  * Message d'un visiteur à l'auteur·e (`data.messages.enabled` dans le document publié) :
  * `POST /api/public/artifacts/{slug}/messages`, anonyme.

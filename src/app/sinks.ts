@@ -1,6 +1,6 @@
 import {dispatch} from "@supersoniks/creative-stack/interactive";
 import {dp, get} from "@supersoniks/concorde/utils";
-import {IntakeError, postIntakeRecord} from "./cloud/client";
+import {IntakeError, moderateIntakeRecord, postIntakeRecord} from "./cloud/client";
 
 /**
  * `data.sinks` : envoi contrôlé d'éléments d'une file (outbox) d'un store vers une
@@ -41,7 +41,8 @@ export type SinkOptions = {
   onSent?: (collection: string) => void;
 };
 
-type OutboxItem = {id?: unknown; data?: unknown};
+/** `op` : décision d'un éditeur connecté sur un envoi (`record`) d'une collecte `moderated`, au lieu d'un envoi. */
+type OutboxItem = {id?: unknown; data?: unknown; op?: unknown; record?: unknown};
 
 const MAX_SENT_IDS = 500;
 /** Marge ajoutée à `minInterval` : horloges et trajets réseau différents. */
@@ -119,6 +120,23 @@ export function startSinks(
         if (!id || sent.has(id)) continue;
         if (sent.size >= MAX_SENT_IDS) return;
         sent.add(id);
+        if (raw.op !== undefined) {
+          const {op, record} = raw;
+          const done = (action: {type: string; payload: Record<string, unknown>}) => ack(sink, {...action, payload: {id, sink: name, op, ...action.payload}});
+          if ((op !== "approve" && op !== "delete") || typeof record !== "string" || !record) {
+            done({type: "sink:error", payload: {error: "op : approve | delete, avec record"}});
+            continue;
+          }
+          // Hors de la file cadencée : `minInterval` ne concerne que les envois de visiteurs.
+          void moderateIntakeRecord(slug, sink.collection, record, op).then(
+            () => {
+              done({type: "sink:ok", payload: {}});
+              options.onSent?.(sink.collection);
+            },
+            (e: unknown) => done({type: "sink:error", payload: {error: errorMessage(e)}}),
+          );
+          continue;
+        }
         const data: Record<string, unknown> =
           raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)
             ? {...(raw.data as Record<string, unknown>)}

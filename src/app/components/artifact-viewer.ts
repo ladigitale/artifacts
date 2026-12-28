@@ -95,8 +95,19 @@ type SourceDef = {
   refresh?: number;
   sort?: string;
   limit?: number;
-  intake?: {minInterval?: number; permanent?: boolean};
+  intake?: {minInterval?: number; permanent?: boolean; moderated?: boolean};
 };
+
+/**
+ * Élément publié pour un record : ses données ; pour une collecte `moderated`, avec `_id` (valider, retirer par un
+ * sink) et `_pending` (envoi en attente, reçu par les seuls éditeurs du jeu).
+ */
+function rowItem(row: unknown, moderated: boolean): unknown {
+  if (!row || typeof row !== "object" || !("data" in row)) return row;
+  const r = row as {id?: string; data: unknown; pending?: boolean};
+  if (!moderated || !r.data || typeof r.data !== "object") return r.data;
+  return {...(r.data as Record<string, unknown>), _id: r.id ?? "", _pending: r.pending === true};
+}
 
 const MAX_SOURCE_CHANNELS = 8;
 
@@ -248,6 +259,9 @@ export class ArtifactViewer extends LitElement {
   private refreshSoonTimer = 0;
   /** Records de chaque source de collection (avec leur id), pour appliquer les changements en direct. */
   private sourceRows = new Map<string, LiveRow[]>();
+  private moderatedSources = new Set<string>();
+  /** Sources lues une fois (sans `refresh`) : relues seulement après un envoi de cette page. */
+  private onceSources = new Map<string, {collection: string; channels: string[]; sort?: string; limit?: number}>();
   private sourceReadAt = new Map<string, number>();
   /** Abonnements en direct par collection ; `liveGen` invalide ceux qui arrivent après un démontage. */
   private liveStops = new Map<string, () => void>();
@@ -406,6 +420,7 @@ export class ArtifactViewer extends LitElement {
     this.refreshSoonTimer = 0;
     this.refreshSoonPending.clear();
     this.liveSources.clear();
+    this.onceSources.clear();
     this.liveStops.forEach((stop) => stop());
     this.liveStops.clear();
     this.liveStarting.clear();
@@ -859,7 +874,7 @@ export class ArtifactViewer extends LitElement {
         warmOfflineCache(documentUrls(fetched.document, (fetched.scriptAssets ?? []).flatMap((a) => [a.src, ...(a.css ?? [])])));
       }
       const lang = (navigator.language || "").split("-")[0].toLowerCase();
-      set(this.n(PAGE_DP), (this.previewDocument || this.embedded ? {lang} : {lang, url: shareablePageUrl(location.href)}) as never);
+      set(this.n(PAGE_DP), (this.previewDocument || this.embedded ? {lang} : {lang, url: shareablePageUrl(location.href), editor: !!fetched.canWrite}) as never);
       this.syncViewFromHash();
       this.watchView();
       if (this.viewId) this.publishView(this.viewId);
@@ -1142,12 +1157,9 @@ export class ArtifactViewer extends LitElement {
         denied = isDenied(e);
       }
       this.sourceRows.set(name, member as LiveRow[]);
-      const items = member.map((row) => {
-        if (row && typeof row === "object" && "data" in row) {
-          return (row as {data: unknown}).data;
-        }
-        return row;
-      });
+      if (src.intake?.moderated) this.moderatedSources.add(name);
+      else this.moderatedSources.delete(name);
+      const items = member.map((row) => rowItem(row, this.moderatedSources.has(name)));
       this.sourceData[name] = items;
       this.sourceData[collection] = items;
       set(this.n(name), {member: items});
@@ -1168,6 +1180,8 @@ export class ArtifactViewer extends LitElement {
         this.refreshTimers.push(timer);
         this.sourceReadAt.set(name, Date.now());
         for (const c of channels) void this.startLive(c);
+      } else if (!this.previewDocument && !denied) {
+        this.onceSources.set(name, {collection, channels, sort: src.sort, limit: src.limit});
       }
     }
 
@@ -1289,7 +1303,7 @@ export class ArtifactViewer extends LitElement {
       this.refreshSoonTimer = 0;
       const touched = new Set(this.refreshSoonPending);
       this.refreshSoonPending.clear();
-      for (const [name, src] of this.liveSources) {
+      for (const [name, src] of [...this.liveSources, ...this.onceSources]) {
         if (src.channels.some((c) => touched.has(c))) {
           void this.refreshSource(name, src.collection, {sort: src.sort, limit: src.limit}, src.channels);
         }
@@ -1299,9 +1313,7 @@ export class ArtifactViewer extends LitElement {
 
   private publishRows(name: string, collection: string, rows: LiveRow[]) {
     this.sourceRows.set(name, rows);
-    const items = rows.map((row) =>
-      row && typeof row === "object" && "data" in row ? (row as {data: unknown}).data : row,
-    );
+    const items = rows.map((row) => rowItem(row, this.moderatedSources.has(name)));
     set(this.n(name), {member: items});
     set(this.n(collection), {member: items});
     set(this.n(`artifact:${this.slug}:${name}`), {member: items});
