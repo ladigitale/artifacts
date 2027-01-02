@@ -86,6 +86,15 @@ export function addonIdsFor(doc: unknown): string[] {
   return [...ids].sort();
 }
 
+/** Un `sonic-modular` du document demande-t-il une voix générée (attribut `voice`) ? */
+function hasVoice(value: unknown, depth = 0): boolean {
+  if (!value || typeof value !== "object" || depth > 200) return false;
+  if (Array.isArray(value)) return value.some((v) => hasVoice(v, depth + 1));
+  const n = value as {tagName?: unknown; attributes?: {voice?: unknown}};
+  if (n.tagName === "sonic-modular" && n.attributes?.voice) return true;
+  return Object.values(value).some((v) => hasVoice(v, depth + 1));
+}
+
 /** Charge les addons nécessaires au document (et seulement ceux-là). */
 export async function ensureAddonsFor(doc: unknown): Promise<void> {
   const tags = new Set<string>();
@@ -98,7 +107,7 @@ export async function ensureAddonsFor(doc: unknown): Promise<void> {
   await Promise.all([...needed].map(loadOnce));
   // `model` n'existe que si la liste est configurée : raccourcis + modèles `org/nom` du document,
   // résolus avant le rendu.
-  if (tags.has("sonic-hugging-face-infer") || tags.has("sonic-segment-anything") || tags.has("sonic-listen")) {
+  if (tags.has("sonic-hugging-face-infer") || tags.has("sonic-segment-anything") || tags.has("sonic-listen") || (tags.has("sonic-modular") && hasVoice(doc))) {
     const {configureViewerHuggingFace} = await import("./hf-config");
     await configureViewerHuggingFace(doc);
   }

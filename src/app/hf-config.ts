@@ -121,6 +121,21 @@ export const HF_SHORTCUTS = defineHuggingFaceModels({
     label: "Classement de texte",
     description: "Classe un texte (anglais) parmi les étiquettes proposées, localement.",
   },
+  /**
+   * Voix générée à partir d'un texte (`sonic-modular voice="voix"`) : Supertonic 2, dix voix, français et anglais compris.
+   * Sur le processeur, comme SAM : même résultat partout. Poids en 32 bits seulement, donc gros : toujours sur accord.
+   */
+  voix: {
+    task: "text-to-speech",
+    devices: ["wasm"],
+    repo: "onnx-community/Supertonic-TTS-2-ONNX",
+    revision: "68d4d9420d0e0e51d14656e1ec5c9b091490b49e",
+    options: {dtype: "fp32"},
+    sizeBytes: 262_000_000,
+    license: "openrail",
+    label: "Voix générée",
+    description: "Dit et chante un texte avec une voix naturelle, localement dans ton navigateur.",
+  },
   /** Variantes « carte graphique » des modèles SAM (expérimentales, voir SAM_BASE). */
   "sam2-tiny-gpu": samGpu("sam2-tiny", 88_500_000),
   "sam2-small-gpu": samGpu("sam2-small", 102_800_000),
