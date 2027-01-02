@@ -122,6 +122,21 @@ export const HF_SHORTCUTS = defineHuggingFaceModels({
     description: "Classe un texte (anglais) parmi les étiquettes proposées, localement.",
   },
   /**
+   * Même voix que `voix`, en demi-précision : deux fois moins à télécharger, et calculée par la puce graphique.
+   * Sans elle (ou si elle rend du bruit), `sonic-modular voice="voix-legere voix"` passe à la version processeur.
+   */
+  "voix-legere": {
+    task: "text-to-speech",
+    devices: ["webgpu"],
+    repo: "Kanha-AI/supertonic-tts-2-fp16-ONNX",
+    revision: "5848bad597d9faf407998f5850d848fa0301744f",
+    options: {dtype: "fp16"},
+    sizeBytes: 126_000_000,
+    license: "openrail",
+    label: "Voix générée (légère)",
+    description: "Dit et chante un texte avec une voix naturelle, localement dans ton navigateur.",
+  },
+  /**
    * Voix générée à partir d'un texte (`sonic-modular voice="voix"`) : Supertonic 2, dix voix, français et anglais compris.
    * Sur le processeur, comme SAM : même résultat partout. Poids en 32 bits seulement, donc gros : toujours sur accord.
    */
